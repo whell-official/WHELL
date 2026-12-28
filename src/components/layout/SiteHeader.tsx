@@ -4,17 +4,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/stores/auth-store";
 import { useStore } from "@/stores/cart-store";
+import { getSite } from "@/lib/products";
 import { Icon } from "@/components/shared/Icon";
 
-const links = [
-  { href: "/shop", label: "Shop" },
-  { href: "/collections/fit-rat", label: "Fit Rat" },
-  { href: "/our-story", label: "Our Story" },
-];
-
-export const Logo = () => (
-  <span className="display text-4xl font-black tracking-tight">WHELL<sup className="ml-0.5 text-base">®</sup></span>
-);
+export const Logo = () => {
+  const site = getSite();
+  const name = site?.storeName || "WHELL";
+  return (
+    <span className="display text-4xl font-black tracking-tight">{name}<sup className="ml-0.5 text-base">®</sup></span>
+  );
+};
 
 function ProductSearch({ onDone }: { onDone?: () => void }) {
   const router = useRouter();
@@ -32,6 +31,8 @@ function ProductSearch({ onDone }: { onDone?: () => void }) {
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  const site = getSite();
+  const links = site.navigation;
   const user = useAuth((s) => s.user);
   const count = useStore((s) => s.items.reduce((n, i) => n + i.qty, 0));
   const wishes = useStore((s) => s.wishlist.length);

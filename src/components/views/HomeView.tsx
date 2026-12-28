@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
-import { collections } from "@/data/collections";
-import { getFeatured, getHomeDemo, getNewArrivals } from "@/lib/products";
+import { getCollections, getFeatured, getHomeDemo, getHomepageSections, getNewArrivals } from "@/lib/products";
 import { asset } from "@/lib/asset";
 import { HomeDemoSection } from "@/components/home/HomeDemoSection";
 import { ReviewSection } from "@/components/home/ReviewSection";
@@ -11,6 +10,7 @@ import { Icon } from "@/components/shared/Icon";
 import type { Product } from "@/types/product";
 
 function ProductRow({ n, title, tag, items }: { n: string; title: [string, string]; tag: string; items: Product[] }) {
+  if (!items.length) return null;
   return (
     <section className="border-t border-black/10 py-8" aria-label={title.join(" ")}>
       <Reveal>
@@ -39,28 +39,42 @@ const built = [
 ];
 
 export function HomeView() {
+  const collections = getCollections();
+  const cmsSections = getHomepageSections();
+  const visibleMap = new Map(cmsSections.map((s) => [s.sectionKey, s]));
+  const isShown = (key: string) => (visibleMap.has(key) ? Boolean(visibleMap.get(key)?.isVisible) : true);
+  const demoProduct = getHomeDemo();
+
   return (
     <>
-      <HomeDemoSection product={getHomeDemo()} />
+      {demoProduct && isShown("hero") && <HomeDemoSection product={demoProduct} />}
 
-      <section className="py-6" aria-label="Explore the collection">
-        {collections.map((c) => (
-          <Link key={c.id} href={`/collections/${c.slug}`} className="group wrap grid items-center gap-4 md:grid-cols-[320px_1fr]">
-            <div>
-              <p className="display text-xl italic">01/</p>
-              <h2 className="display text-5xl md:text-6xl">Explore the<br />collection.</h2>
-              <p className="mt-3 text-sm tracking-widest">{c.name} — {c.drop}</p>
-            </div>
-            <div className="relative overflow-hidden [clip-path:polygon(6%_0,100%_0,100%_100%,0_100%)]">
-              <img src={asset(c.image)} alt={`${c.name} collection worn on a street bench`} className="aspect-[7/2] min-h-44 w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-              <span className="absolute bottom-1/2 right-4 grid h-11 w-11 translate-y-1/2 place-items-center rounded-full border border-white bg-black/50 text-white"><Icon name="right" /></span>
-            </div>
-          </Link>
-        ))}
-      </section>
+      {collections.length > 0 && isShown("collection_feature") && (
+        <section className="py-6" aria-label="Explore the collection">
+          {collections.map((c) => (
+            <Link key={c.id} href={`/collections/${c.slug}`} className="group wrap grid items-center gap-4 md:grid-cols-[320px_1fr]">
+              <div>
+                <p className="display text-xl italic">01/</p>
+                <h2 className="display text-5xl md:text-6xl">Explore the<br />collection.</h2>
+                <p className="mt-3 text-sm tracking-widest">{c.name}{c.drop ? ` — ${c.drop}` : ""}</p>
+              </div>
+              <div className="relative overflow-hidden [clip-path:polygon(6%_0,100%_0,100%_100%,0_100%)]">
+                {c.image && (
+                  <img src={asset(c.image)} alt={`${c.name} collection`} className="aspect-[7/2] min-h-44 w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                )}
+                <span className="absolute bottom-1/2 right-4 grid h-11 w-11 translate-y-1/2 place-items-center rounded-full border border-white bg-black/50 text-white"><Icon name="right" /></span>
+              </div>
+            </Link>
+          ))}
+        </section>
+      )}
 
-      <ProductRow n="02" title={["The most", "wanted."]} tag="Featured products" items={getFeatured()} />
-      <ProductRow n="03" title={["Fresh to", "the street."]} tag="New arrivals" items={getNewArrivals()} />
+      {isShown("featured_products") && (
+        <ProductRow n="02" title={["The most", "wanted."]} tag={visibleMap.get("featured_products")?.subtitle || "Featured products"} items={getFeatured()} />
+      )}
+      {isShown("new_arrivals") && (
+        <ProductRow n="03" title={["Fresh to", "the street."]} tag={visibleMap.get("new_arrivals")?.subtitle || "New arrivals"} items={getNewArrivals()} />
+      )}
 
       <section className="border-t-4 border-carbon bg-offwhite" aria-labelledby="why">
         <div className="grid md:grid-cols-[34%_1fr]">
