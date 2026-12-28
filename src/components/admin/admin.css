@@ -1,0 +1,279 @@
+body:has(.whell-admin),
+.whell-admin {
+  /* Color tokens — Dark athletic graphite & lime system */
+  --bg: #101110;
+  --bg-secondary: #151715;
+  --sidebar: #121412;
+  --surface: #1B1E1B;
+  --surface-2: #151715;
+  --surface-3: #222622;
+  --surface-elevated: #222622;
+  --surface-hover: #292E29;
+
+  --border: #30362F;
+  --border-subtle: #252A24;
+  --border-strong: #434B41;
+
+  --text: #F3F5EF;
+  --muted: #A1A69B;
+  --faint: #73796F;
+  --text-inv: #101110;
+
+  --accent: #C8F45A;
+  --accent-hover: #D8FF75;
+  --accent-muted: #35451E;
+  --accent-text: #101110;
+
+  --success: #34D399;
+  --warning: #FBBF24;
+  --error: #F87171;
+  --info: #60A5FA;
+
+  /* Spacing & radius tokens */
+  --space-compact: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-standard: 16px;
+  --space-lg: 24px;
+  --space-section: 32px;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-dialog: 14px;
+
+  font-family: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  font-size: 14px;
+  line-height: 1.5;
+  color-scheme: dark;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[data-admin-theme='light'] body:has(.whell-admin),
+html[data-admin-theme='light'] .whell-admin {
+  --bg: #F6F7F4;
+  --bg-secondary: #ECEEE9;
+  --sidebar: #EFF1EC;
+  --surface: #FFFFFF;
+  --surface-2: #F3F5F0;
+  --surface-3: #E6E9E2;
+  --surface-elevated: #FFFFFF;
+  --surface-hover: #E9ECE5;
+  --border: #D5D9D0;
+  --border-subtle: #E4E7DF;
+  --border-strong: #B4BAB0;
+  --text: #101110;
+  --muted: #52584E;
+  --faint: #73796F;
+  --accent: #101110;
+  --accent-hover: #242824;
+  --accent-muted: #DCECC0;
+  --accent-text: #C8F45A;
+  --text-inv: #FFFFFF;
+  color-scheme: light;
+}
+
+.whell-admin .font-display {
+  font-family: 'Space Grotesk Variable', 'Space Grotesk', 'Archivo Variable', sans-serif;
+  letter-spacing: -0.02em;
+}
+.whell-admin .font-mono,
+.whell-admin code,
+.whell-admin kbd {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.whell-admin ::selection {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.whell-admin ::-webkit-scrollbar { width: 8px; height: 8px; }
+.whell-admin ::-webkit-scrollbar-track { background: transparent; }
+.whell-admin ::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.whell-admin ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--faint);
+  background-clip: padding-box;
+}
+
+@layer components {
+/* Unified Button System */
+.whell-admin .btn,
+body:has(.whell-admin) .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+  white-space: nowrap;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  font-family: 'Space Grotesk Variable', 'Inter Variable', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  text-transform: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease, box-shadow 180ms ease;
+}
+.whell-admin .btn:hover:not(:disabled) { transform: translateY(-1px); }
+.whell-admin .btn:active:not(:disabled) { transform: translateY(0); }
+.whell-admin .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.whell-admin .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.whell-admin .btn-md { height: 38px; padding: 0 16px; }
+.whell-admin .btn-sm { height: 32px; padding: 0 12px; font-size: 12px; }
+.whell-admin .btn-icon { height: 36px; width: 36px; padding: 0; }
+
+.whell-admin .btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.22) inset;
+}
+.whell-admin .btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: 0 0 0 1px rgba(200,244,90,0.4), 0 6px 16px -4px rgba(200,244,90,0.28);
+}
+
+.whell-admin .btn-secondary {
+  background: var(--surface-elevated);
+  color: var(--text);
+  border-color: var(--border);
+}
+.whell-admin .btn-secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.whell-admin .btn-outline {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+.whell-admin .btn-outline:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.whell-admin .btn-ghost {
+  background: transparent;
+  color: var(--muted);
+}
+.whell-admin .btn-ghost:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.whell-admin .btn-danger {
+  background: rgba(248,113,113,0.12);
+  color: #FCA5A5;
+  border-color: rgba(248,113,113,0.32);
+}
+.whell-admin .btn-danger:hover:not(:disabled) {
+  background: rgba(248,113,113,0.22);
+  border-color: rgba(248,113,113,0.52);
+  color: #FECACA;
+}
+
+.whell-admin .btn-lime {
+  background: rgba(53,69,30,0.55);
+  color: var(--accent);
+  border-color: rgba(200,244,90,0.32);
+}
+.whell-admin .btn-lime:hover:not(:disabled) {
+  background: var(--accent-muted);
+  border-color: var(--accent);
+}
+html[data-admin-theme='light'] .whell-admin .btn-lime { color: #35451E; }
+
+/* Cards, Panels & Navigation */
+.whell-admin .card {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  transition: border-color 160ms ease;
+}
+.whell-admin .card:hover { border-color: var(--border); }
+
+.whell-admin .panel {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  border-radius: var(--radius-control);
+}
+
+.whell-admin .grid-line {
+  background-image: linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
+  background-size: 28px 28px;
+  opacity: 0.25;
+}
+
+.whell-admin .kbd {
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.whell-admin .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-control);
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.whell-admin .nav-item:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.whell-admin .nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.whell-admin .nav-item.active {
+  color: var(--accent);
+  background: rgba(53,69,30,0.48);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+html[data-admin-theme='light'] .whell-admin .nav-item.active {
+  color: #35451E;
+  background: var(--accent-muted);
+}
+
+.whell-admin .sidebar-collapsed .nav-label,
+.whell-admin .sidebar-collapsed .nav-group-label {
+  display: none;
+}
+
+.whell-admin .tabular { font-variant-numeric: tabular-nums; }
+.whell-admin .hero-noise { background-image: radial-gradient(circle at 70% 10%, rgba(200,244,90,0.05), transparent 45%); }
+.whell-admin input[type='range'] { accent-color: var(--accent); }
+.whell-admin input[type='color'] { -webkit-appearance: none; appearance: none; border: none; background: none; padding: 0; cursor: pointer; }
+.whell-admin input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
+.whell-admin input[type='color']::-webkit-color-swatch { border: 1px solid var(--border); border-radius: 6px; }
+
+@keyframes whellFadeUp {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+.whell-admin .animate-in { animation: whellFadeUp 200ms ease both; }
+}

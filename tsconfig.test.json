@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".test-dist",
+    "rootDir": ".",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "ES2022",
+    "esModuleInterop": true,
+    "isolatedModules": false
+  },
+  "include": [
+    "src/lib/storage/**/*.ts",
+    "src/lib/auth/admin-api.ts",
+    "src/lib/auth/client.ts",
+    "src/lib/supabase/roles.ts",
+    "src/lib/supabase/env.ts",
+    "src/lib/errors/app-error.ts",
+    "src/lib/validation/**/*.ts",
+    "src/app/api/admin/media/**/*.ts",
+    "src/app/api/media/public/**/*.ts",
+    "src/app/auth/callback/route.ts",
+    "tests/**/*.ts"
+  ],
+  "exclude": ["node_modules", ".next"]
+}

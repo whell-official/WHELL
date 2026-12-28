@@ -1,0 +1,8 @@
+node_modules
+.next
+.test-dist
+.tmp
+.env*.local
+preview/dist
+.data
+tsconfig.tsbuildinfo
