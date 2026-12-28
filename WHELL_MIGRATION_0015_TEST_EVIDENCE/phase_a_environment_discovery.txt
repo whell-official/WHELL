@@ -1,0 +1,17 @@
+WHELL Migration 0015 — Phase A Environment Discovery (Sanitized)
+Timestamp: 2026-12-29T00:31:00+05:30
+
+Tools checked (Get-Command):
+- psql: NOT FOUND
+- pg_ctl: NOT FOUND
+- postgres: NOT FOUND
+- docker: NOT FOUND
+- supabase.exe: C:\Users\Acer\scoop\shims\supabase.exe
+
+Environment files:
+- .env.local (NEXT_PUBLIC_SUPABASE_URL=https://gaevrblykunymdothkoi.supabase.co [PRODUCTION])
+- .env.local.example
+- Linked Supabase ref: gaevrblykunymdothkoi (PRODUCTION)
+- Isolated/disposable DB URL or project ref: NONE FOUND
+
+Result: ISOLATED DATABASE UNAVAILABLE -> Stopped before Phase B.

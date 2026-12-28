@@ -56,11 +56,14 @@ export function throwNormalizedDbError(error: unknown, fallbackMessage: string):
 }
 
 const SAFE_RELATIVE_HREF = /^\/([^/\\].*)?$/;
-const SAFE_HTTPS_HREF = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[^\s\\]*)?$/;
+const SAFE_HTTPS_HREF =
+  /^https:\/\/([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(\/[^\s\\]*)?$/;
 
 export function isSafeCtaHref(href: string): boolean {
   if (href === "") return true;
   if (/[\s\\]/.test(href) || /[\u0000-\u001F\u007F]/.test(href)) return false;
-  if (/%[01][0-9a-f]/i.test(href) || /^\/%2f/i.test(href) || /^\/%5c/i.test(href)) return false;
+  if (/%[01][0-9a-f]/i.test(href) || /%7f/i.test(href) || /^\/%2f/i.test(href) || /^\/%5c/i.test(href)) {
+    return false;
+  }
   return SAFE_RELATIVE_HREF.test(href) || SAFE_HTTPS_HREF.test(href);
 }

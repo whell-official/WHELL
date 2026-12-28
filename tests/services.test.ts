@@ -223,21 +223,27 @@ test("order-service rejects unauthenticated reads and forwards idempotent RPC ca
   assert.equal(adminList.items.length, 0);
 });
 
-test("homepage CTA validation blocks protocol-relative, backslash, encoded, and unsafe schemes", async () => {
+test("homepage CTA validation blocks protocol-relative, backslash, encoded, malformed host/port, and unsafe schemes", async () => {
   assert.equal(isSafeCtaHref(""), true);
   assert.equal(isSafeCtaHref("/"), true);
   assert.equal(isSafeCtaHref("/collections/fit-rat"), true);
   assert.equal(isSafeCtaHref("https://whell.in/shop"), true);
+  assert.equal(isSafeCtaHref("https://shop.whell.in:8443/drop"), true);
   assert.equal(isSafeCtaHref("//evil.example"), false);
   assert.equal(isSafeCtaHref("/\\evil.example"), false);
   assert.equal(isSafeCtaHref("/shop\\test"), false);
   assert.equal(isSafeCtaHref("/%2fevil.example"), false);
   assert.equal(isSafeCtaHref("/%5cevil.example"), false);
   assert.equal(isSafeCtaHref("/shop%0atest"), false);
+  assert.equal(isSafeCtaHref("/shop%7ftest"), false);
   assert.equal(isSafeCtaHref("javascript:alert(1)"), false);
   assert.equal(isSafeCtaHref("data:text/html,hi"), false);
   assert.equal(isSafeCtaHref("vbscript:msgbox(1)"), false);
   assert.equal(isSafeCtaHref("https://"), false);
+  assert.equal(isSafeCtaHref("https://.."), false);
+  assert.equal(isSafeCtaHref("https://-bad.com"), false);
+  assert.equal(isSafeCtaHref("https://whell.in:0/shop"), false);
+  assert.equal(isSafeCtaHref("https://whell.in:99999/shop"), false);
   assert.equal(isSafeCtaHref("/shop with spaces"), false);
 
   const db = makeQueryMock(() => ({ data: null, error: null }));

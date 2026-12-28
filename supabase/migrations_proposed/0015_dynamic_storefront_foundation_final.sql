@@ -34,6 +34,28 @@ CREATE TABLE IF NOT EXISTS public.categories (
 CREATE INDEX IF NOT EXISTS idx_categories_visible_order
   ON public.categories (is_visible, display_order);
 
+-- Statement-level lock trigger: acquires hierarchy advisory lock BEFORE
+-- PostgreSQL takes any row locks on multi-row INSERT/UPDATE OF parent_id,
+-- preventing row-lock deadlocks on opposite row-update ordering while leaving
+-- non-parent_id updates completely unlocked.
+CREATE OR REPLACE FUNCTION private.lock_category_hierarchy()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.categories:hierarchy', 0)
+  );
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_categories_lock_hierarchy ON public.categories;
+CREATE TRIGGER trg_categories_lock_hierarchy
+  BEFORE INSERT OR UPDATE OF parent_id ON public.categories
+  FOR EACH STATEMENT EXECUTE FUNCTION private.lock_category_hierarchy();
+
 CREATE OR REPLACE FUNCTION private.prevent_category_cycle()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -52,9 +74,7 @@ BEGIN
     RAISE EXCEPTION 'Category % cannot be its own parent.', NEW.id;
   END IF;
 
-  -- Serialize all category hierarchy mutations at transaction scope before
-  -- evaluating ancestors so concurrent READ COMMITTED updates cannot race
-  -- into a cycle. Single lock key prevents deadlocks.
+  -- Defense-in-depth: ensure advisory lock is held even if invoked directly.
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('public.categories:hierarchy', 0)
   );
@@ -279,10 +299,10 @@ CREATE TABLE IF NOT EXISTS public.homepage_sections (
     CHECK (
       cta_href = ''
       OR (
-        cta_href !~ '([[:space:]]|\\|[\x00-\x1F\x7F]|%[01][0-9a-fA-F]|^/%2[fF]|^/%5[cC])'
+        cta_href !~ '([[:space:]]|\\|[\x00-\x1F\x7F]|%[01][0-9a-fA-F]|%7[fF]|^/%2[fF]|^/%5[cC])'
         AND (
           cta_href ~ '^/([^/\\].*)?$'
-          OR cta_href ~ '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^\s\\]*)?$'
+          OR cta_href ~ '^https://([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(/[^\s\\]*)?$'
         )
       )
     ),
@@ -442,26 +462,47 @@ BEGIN
     RAISE EXCEPTION 'Migration 0015 verification failed on column: %', v_bad_col;
   END IF;
 
-  -- 7b. Verify required CHECK constraints exist
-  SELECT req.label INTO v_missing_check
+  -- 7b. Verify required CHECK constraints exist AND match expected semantics
+  SELECT req.tbl || '.' || req.cname INTO v_missing_check
   FROM (VALUES
-    ('public.categories', 'categories_no_self_parent'),
-    ('public.products', 'products_status_check'),
-    ('public.media_assets', 'media_assets_category_check')
-  ) AS req(tbl, cname)
+    ('public.categories', 'categories_no_self_parent', '%parent_id%<>%id%'),
+    ('public.products', 'products_status_check', '%''draft''%''published''%''archived''%'),
+    ('public.media_assets', 'media_assets_category_check', '%''homepage''%''temporary''%')
+  ) AS req(tbl, cname, def_like)
   LEFT JOIN pg_constraint con
     ON con.conrelid = req.tbl::regclass
    AND con.contype = 'c'
    AND con.conname = req.cname
+   AND regexp_replace(lower(pg_get_constraintdef(con.oid)), '\s+', '', 'g') LIKE req.def_like
   WHERE con.oid IS NULL
   LIMIT 1;
 
   IF v_missing_check IS NOT NULL THEN
-    RAISE EXCEPTION 'Migration 0015 verification failed: missing CHECK constraint %', v_missing_check;
+    RAISE EXCEPTION 'Migration 0015 verification failed: missing or unexpected CHECK constraint %', v_missing_check;
   END IF;
 
-  -- 7c. Verify all 10 expected foreign keys exist
-  SELECT req.tbl || '.' || req.col || ' -> ' || req.ref_tbl INTO v_missing_fk
+  -- Verify inline CHECK constraints exist on new constrained columns
+  SELECT req.tbl || '.' || req.col INTO v_missing_check
+  FROM (VALUES
+    ('public.products', 'sale_price', '%sale_price%>=0%'),
+    ('public.products', 'visibility', '%''public''%''hidden''%''unlisted''%'),
+    ('public.homepage_sections', 'section_type', '%''hero''%''custom''%'),
+    ('public.homepage_sections', 'cta_href', '%https://%'),
+    ('public.media_assets', 'media_role', '%''primary''%''brand''%')
+  ) AS req(tbl, col, def_like)
+  LEFT JOIN pg_constraint con
+    ON con.conrelid = req.tbl::regclass
+   AND con.contype = 'c'
+   AND regexp_replace(lower(pg_get_constraintdef(con.oid)), '\s+', '', 'g') LIKE req.def_like
+  WHERE con.oid IS NULL
+  LIMIT 1;
+
+  IF v_missing_check IS NOT NULL THEN
+    RAISE EXCEPTION 'Migration 0015 verification failed: missing or unexpected column CHECK on %', v_missing_check;
+  END IF;
+
+  -- 7c. Verify all 10 exact single-column foreign keys (source table, source col, ref table, ref 'id')
+  SELECT req.tbl || '.' || req.col || ' -> ' || req.ref_tbl || '(id)' INTO v_missing_fk
   FROM (VALUES
     ('public.categories', 'thumbnail_media_id', 'public.media_assets'),
     ('public.categories', 'parent_id', 'public.categories'),
@@ -478,12 +519,21 @@ BEGIN
     ON con.conrelid = req.tbl::regclass
    AND con.contype = 'f'
    AND con.confrelid = req.ref_tbl::regclass
+   AND array_length(con.conkey, 1) = 1
+   AND array_length(con.confkey, 1) = 1
    AND EXISTS (
      SELECT 1
      FROM pg_attribute a
      WHERE a.attrelid = con.conrelid
-       AND a.attnum = ANY(con.conkey)
+       AND a.attnum = con.conkey[1]
        AND a.attname = req.col
+   )
+   AND EXISTS (
+     SELECT 1
+     FROM pg_attribute ra
+     WHERE ra.attrelid = con.confrelid
+       AND ra.attnum = con.confkey[1]
+       AND ra.attname = 'id'
    )
   WHERE con.oid IS NULL
   LIMIT 1;
