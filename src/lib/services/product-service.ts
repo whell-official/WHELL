@@ -235,6 +235,13 @@ export async function getPublishedProductBySlug(
 ): Promise<ServiceProduct | null> {
   if (!slug?.trim()) return null;
   if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    const { items } = await cachedListPublishedProducts({ page: 1, pageSize: 100 });
+    const publicMatch = items.find(
+      (p) => p.slug === slug && p.status === "published" && p.visibility === "public"
+    );
+    if (publicMatch) {
+      return publicMatch;
+    }
     return cachedGetPublishedProductBySlug(slug);
   }
   return fetchPublishedProductBySlugUncached(slug, ctx);

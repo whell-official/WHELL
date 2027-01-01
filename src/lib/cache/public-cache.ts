@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 
-export const PUBLIC_CACHE_REVALIDATE_SECONDS = 60;
+export const PUBLIC_CACHE_REVALIDATE_SECONDS = 300;
 
 export const CACHE_TAGS = {
   catalog: "catalog",

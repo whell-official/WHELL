@@ -327,3 +327,55 @@ test("public-cache deduplicates within a request and safely handles missing Next
   // Revalidating tags outside Next.js runtime should be a safe no-op.
   assert.doesNotThrow(() => revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.products]));
 });
+
+test("Phase 7G.3: PUBLIC_CACHE_REVALIDATE_SECONDS is 300 and hidden/draft/archived products are rejected", async () => {
+  const { PUBLIC_CACHE_REVALIDATE_SECONDS } = await import("@/lib/cache/public-cache");
+  assert.equal(PUBLIC_CACHE_REVALIDATE_SECONDS, 300);
+
+  const { upsertAdminProduct, archiveAdminProduct } = await import("@/lib/services/product-service");
+  const rows = [
+    { id: "p-pub", slug: "pub-shoe", name: "Public", description: "", collection_id: "c1", category: "sneakers", price: 4999, status: "published", visibility: "public" },
+    { id: "p-unl", slug: "unl-shoe", name: "Unlisted", description: "", collection_id: "c1", category: "sneakers", price: 4999, status: "published", visibility: "unlisted" },
+    { id: "p-hid", slug: "hid-shoe", name: "Hidden", description: "", collection_id: "c1", category: "sneakers", price: 4999, status: "published", visibility: "hidden" },
+    { id: "p-dft", slug: "dft-shoe", name: "Draft", description: "", collection_id: "c1", category: "sneakers", price: 4999, status: "draft", visibility: "public" },
+    { id: "p-arc", slug: "arc-shoe", name: "Archived", description: "", collection_id: "c1", category: "sneakers", price: 4999, status: "archived", visibility: "public" },
+  ];
+
+  const db = makeQueryMock((table, state) => {
+    if (table === "product_variants") return { data: [], error: null };
+    if (table === "products") {
+      if (!state.filters.slug) {
+        return { data: rows[0], error: null };
+      }
+      const slugFilter = state.filters.slug;
+      const statusFilter = state.filters.status;
+      const found =
+        rows.find((r) => r.slug === slugFilter && (!statusFilter || r.status === statusFilter)) ??
+        null;
+      return { data: found, error: null };
+    }
+    return { data: [], error: null };
+  });
+
+  assert.equal((await getPublishedProductBySlug("pub-shoe", { supabase: db, allowFallback: false }))?.id, "p-pub");
+  assert.equal((await getPublishedProductBySlug("unl-shoe", { supabase: db, allowFallback: false }))?.id, "p-unl");
+  assert.equal(await getPublishedProductBySlug("hid-shoe", { supabase: db, allowFallback: false }), null);
+  assert.equal(await getPublishedProductBySlug("dft-shoe", { supabase: db, allowFallback: false }), null);
+  assert.equal(await getPublishedProductBySlug("arc-shoe", { supabase: db, allowFallback: false }), null);
+
+  // Admin mutations succeed and trigger tag invalidation safely
+  const upserted = await upsertAdminProduct(
+    { id: "p-pub", slug: "pub-shoe", name: "Public", description: "", collection_id: "c1", category: "sneakers", price: 4999, status: "published" },
+    { supabase: db }
+  );
+  assert.equal(upserted.id, "p-pub");
+  await assert.doesNotReject(() => archiveAdminProduct("p-pub", { supabase: db }));
+});
+
+test("Phase 7G.3: checkout route uses loadCatalogFresh rather than cached loadCatalog", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const routeSrc = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/orders/route.ts"), "utf8");
+  assert.match(routeSrc, /loadCatalogFresh/);
+  assert.doesNotMatch(routeSrc, /\bloadCatalog\b\(/);
+});
