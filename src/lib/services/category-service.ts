@@ -1,8 +1,14 @@
 import "server-only";
 import type { Category, ServiceContext } from "./types";
 import {
+  CACHE_TAGS,
+  createCachedPublicQuery,
+  revalidatePublicCatalog,
+} from "@/lib/cache/public-cache";
+import {
   isMissingSchemaObjectError,
   logFallbackUsage,
+  resolvePublicSupabase,
   resolveSupabase,
   throwNormalizedDbError,
 } from "./service-utils";
@@ -31,8 +37,8 @@ function mapCategoryRow(row: Record<string, unknown>): Category {
   };
 }
 
-export async function listVisibleCategories(ctx?: ServiceContext): Promise<Category[]> {
-  const supabase = await resolveSupabase(ctx);
+async function fetchVisibleCategoriesUncached(ctx?: ServiceContext): Promise<Category[]> {
+  const supabase = resolvePublicSupabase(ctx);
   if (!supabase) return [];
 
   const { data, error } = await supabase
@@ -52,12 +58,25 @@ export async function listVisibleCategories(ctx?: ServiceContext): Promise<Categ
   return ((data ?? []) as Record<string, unknown>[]).map(mapCategoryRow);
 }
 
-export async function getCategoryBySlug(
+const cachedListVisibleCategories = createCachedPublicQuery(
+  () => fetchVisibleCategoriesUncached(),
+  ["visible-categories"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.categories] }
+);
+
+export async function listVisibleCategories(ctx?: ServiceContext): Promise<Category[]> {
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedListVisibleCategories();
+  }
+  return fetchVisibleCategoriesUncached(ctx);
+}
+
+async function fetchCategoryBySlugUncached(
   slug: string,
   ctx?: ServiceContext
 ): Promise<Category | null> {
   if (!slug?.trim()) return null;
-  const supabase = await resolveSupabase(ctx);
+  const supabase = resolvePublicSupabase(ctx);
   if (!supabase) return null;
 
   const { data, error } = await supabase
@@ -76,6 +95,23 @@ export async function getCategoryBySlug(
   }
 
   return data ? mapCategoryRow(data as Record<string, unknown>) : null;
+}
+
+const cachedGetCategoryBySlug = createCachedPublicQuery(
+  (slug: string) => fetchCategoryBySlugUncached(slug),
+  ["category-by-slug"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.categories] }
+);
+
+export async function getCategoryBySlug(
+  slug: string,
+  ctx?: ServiceContext
+): Promise<Category | null> {
+  if (!slug?.trim()) return null;
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedGetCategoryBySlug(slug);
+  }
+  return fetchCategoryBySlugUncached(slug, ctx);
 }
 
 export async function upsertAdminCategory(
@@ -130,7 +166,9 @@ export async function upsertAdminCategory(
     throwNormalizedDbError(error ?? new Error("Upsert failed"), "Failed to save category.");
   }
 
-  return mapCategoryRow(data as Record<string, unknown>);
+  const saved = mapCategoryRow(data as Record<string, unknown>);
+  revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.categories]);
+  return saved;
 }
 
 export async function deleteAdminCategory(id: string, ctx?: ServiceContext): Promise<void> {
@@ -142,4 +180,5 @@ export async function deleteAdminCategory(id: string, ctx?: ServiceContext): Pro
   if (error) {
     throwNormalizedDbError(error, "Failed to delete category.");
   }
+  revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.categories]);
 }

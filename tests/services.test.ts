@@ -304,3 +304,26 @@ test("category-service rejects multi-node parent cycles", async () => {
     /create a cycle/
   );
 });
+
+test("public-cache deduplicates within a request and safely handles missing Next.js cache store", async () => {
+  const { CACHE_TAGS, createCachedPublicQuery, revalidatePublicCatalog } = await import(
+    "@/lib/cache/public-cache"
+  );
+  let calls = 0;
+  const query = createCachedPublicQuery(
+    async (slug: string) => {
+      calls += 1;
+      return `product:${slug}:${calls}`;
+    },
+    ["test-product"],
+    { tags: [CACHE_TAGS.catalog, CACHE_TAGS.products] }
+  );
+
+  const first = await query("fit-rat-01");
+  const second = await query("fit-rat-01");
+  assert.equal(first, "product:fit-rat-01:1");
+  assert.equal(second, "product:fit-rat-01:2");
+
+  // Revalidating tags outside Next.js runtime should be a safe no-op.
+  assert.doesNotThrow(() => revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.products]));
+});

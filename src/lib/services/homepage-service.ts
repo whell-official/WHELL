@@ -1,9 +1,15 @@
 import "server-only";
 import type { HomepageSection, HomepageSectionType, ServiceContext } from "./types";
 import {
+  CACHE_TAGS,
+  createCachedPublicQuery,
+  revalidatePublicCatalog,
+} from "@/lib/cache/public-cache";
+import {
   isMissingSchemaObjectError,
   isSafeCtaHref,
   logFallbackUsage,
+  resolvePublicSupabase,
   resolveSupabase,
   throwNormalizedDbError,
 } from "./service-utils";
@@ -48,10 +54,10 @@ function mapSectionRow(row: Record<string, unknown>): HomepageSection {
   };
 }
 
-export async function listVisibleHomepageSections(
+async function fetchVisibleHomepageSectionsUncached(
   ctx?: ServiceContext
 ): Promise<HomepageSection[]> {
-  const supabase = await resolveSupabase(ctx);
+  const supabase = resolvePublicSupabase(ctx);
   if (!supabase) return [];
 
   const { data, error } = await supabase
@@ -69,6 +75,21 @@ export async function listVisibleHomepageSections(
   }
 
   return ((data ?? []) as Record<string, unknown>[]).map(mapSectionRow);
+}
+
+const cachedListVisibleHomepageSections = createCachedPublicQuery(
+  () => fetchVisibleHomepageSectionsUncached(),
+  ["visible-homepage-sections"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.homepage] }
+);
+
+export async function listVisibleHomepageSections(
+  ctx?: ServiceContext
+): Promise<HomepageSection[]> {
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedListVisibleHomepageSections();
+  }
+  return fetchVisibleHomepageSectionsUncached(ctx);
 }
 
 export async function listAdminHomepageSections(
@@ -129,5 +150,7 @@ export async function upsertAdminHomepageSection(
     throwNormalizedDbError(error ?? new Error("Upsert failed"), "Failed to save homepage section.");
   }
 
-  return mapSectionRow(data as Record<string, unknown>);
+  const saved = mapSectionRow(data as Record<string, unknown>);
+  revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.homepage]);
+  return saved;
 }

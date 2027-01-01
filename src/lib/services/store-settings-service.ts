@@ -2,7 +2,13 @@ import "server-only";
 import { site as fallbackSite, type Site } from "@/data/site";
 import type { FooterColumn, NavLinkItem, ServiceContext, StoreSettings } from "./types";
 import {
+  CACHE_TAGS,
+  createCachedPublicQuery,
+  revalidatePublicCatalog,
+} from "@/lib/cache/public-cache";
+import {
   logFallbackUsage,
+  resolvePublicSupabase,
   resolveSupabase,
   shouldAllowFallback,
   throwNormalizedDbError,
@@ -59,9 +65,9 @@ function buildFallbackSettings(): StoreSettings {
   };
 }
 
-export async function getStoreSettings(ctx?: ServiceContext): Promise<StoreSettings> {
+async function fetchStoreSettingsUncached(ctx?: ServiceContext): Promise<StoreSettings> {
   const base = buildFallbackSettings();
-  const supabase = await resolveSupabase(ctx);
+  const supabase = resolvePublicSupabase(ctx);
 
   if (!supabase) {
     if (shouldAllowFallback(ctx)) {
@@ -137,6 +143,19 @@ export async function getStoreSettings(ctx?: ServiceContext): Promise<StoreSetti
   };
 }
 
+const cachedGetStoreSettings = createCachedPublicQuery(
+  () => fetchStoreSettingsUncached(),
+  ["store-settings"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.settings] }
+);
+
+export async function getStoreSettings(ctx?: ServiceContext): Promise<StoreSettings> {
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedGetStoreSettings();
+  }
+  return fetchStoreSettingsUncached(ctx);
+}
+
 export async function updateAdminStoreSettings(
   payload: Partial<{
     announcement: string[];
@@ -161,5 +180,6 @@ export async function updateAdminStoreSettings(
     throwNormalizedDbError(error, "Failed to update store settings.");
   }
 
-  return getStoreSettings(ctx);
+  revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.settings]);
+  return fetchStoreSettingsUncached(ctx);
 }

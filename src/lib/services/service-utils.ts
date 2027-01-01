@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { normalizeError } from "@/lib/errors/app-error";
 import type { PaginationParams, ServiceContext, SupabaseClientLike } from "./types";
@@ -48,6 +49,12 @@ export async function resolveSupabase(ctx?: ServiceContext): Promise<SupabaseCli
   if (ctx?.supabase) return ctx.supabase;
   if (!isSupabaseConfigured()) return null;
   return createClient();
+}
+
+export function resolvePublicSupabase(ctx?: ServiceContext): SupabaseClientLike | null {
+  if (ctx?.supabase) return ctx.supabase;
+  if (!isSupabaseConfigured()) return null;
+  return createPublicClient() as unknown as SupabaseClientLike;
 }
 
 export function throwNormalizedDbError(error: unknown, fallbackMessage: string): never {

@@ -8,8 +8,14 @@ import type {
   ServiceProduct,
 } from "./types";
 import {
+  CACHE_TAGS,
+  createCachedPublicQuery,
+  revalidatePublicCatalog,
+} from "@/lib/cache/public-cache";
+import {
   logFallbackUsage,
   normalizePagination,
+  resolvePublicSupabase,
   resolveSupabase,
   shouldAllowFallback,
   throwNormalizedDbError,
@@ -95,12 +101,12 @@ async function fetchVariantStockMap(
   return stockByProduct;
 }
 
-export async function listPublishedProducts(
+async function fetchPublishedProductsUncached(
   options?: PaginationParams & { collectionId?: string; category?: string; search?: string },
   ctx?: ServiceContext
 ): Promise<PaginatedResult<ServiceProduct>> {
   const { page, pageSize, from, to } = normalizePagination(options);
-  const supabase = await resolveSupabase(ctx);
+  const supabase = resolvePublicSupabase(ctx);
 
   if (!supabase) {
     if (shouldAllowFallback(ctx)) {
@@ -167,12 +173,29 @@ export async function listPublishedProducts(
   };
 }
 
-export async function getPublishedProductBySlug(
+const cachedListPublishedProducts = createCachedPublicQuery(
+  (options: PaginationParams & { collectionId?: string; category?: string; search?: string }) =>
+    fetchPublishedProductsUncached(options),
+  ["published-products"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.products] }
+);
+
+export async function listPublishedProducts(
+  options?: PaginationParams & { collectionId?: string; category?: string; search?: string },
+  ctx?: ServiceContext
+): Promise<PaginatedResult<ServiceProduct>> {
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedListPublishedProducts(options ?? {});
+  }
+  return fetchPublishedProductsUncached(options, ctx);
+}
+
+async function fetchPublishedProductBySlugUncached(
   slug: string,
   ctx?: ServiceContext
 ): Promise<ServiceProduct | null> {
   if (!slug?.trim()) return null;
-  const supabase = await resolveSupabase(ctx);
+  const supabase = resolvePublicSupabase(ctx);
 
   if (!supabase) {
     if (shouldAllowFallback(ctx)) {
@@ -198,6 +221,23 @@ export async function getPublishedProductBySlug(
   const stockMap = await fetchVariantStockMap(supabase, [String(row.id)]);
   const product = mapProductRow(row, stockMap);
   return product.visibility === "hidden" ? null : product;
+}
+
+const cachedGetPublishedProductBySlug = createCachedPublicQuery(
+  (slug: string) => fetchPublishedProductBySlugUncached(slug),
+  ["published-product-by-slug"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.products] }
+);
+
+export async function getPublishedProductBySlug(
+  slug: string,
+  ctx?: ServiceContext
+): Promise<ServiceProduct | null> {
+  if (!slug?.trim()) return null;
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedGetPublishedProductBySlug(slug);
+  }
+  return fetchPublishedProductBySlugUncached(slug, ctx);
 }
 
 export async function getProductById(
@@ -303,7 +343,9 @@ export async function upsertAdminProduct(
 
   const row = data as Record<string, unknown>;
   const stockMap = await fetchVariantStockMap(supabase, [String(row.id)]);
-  return mapProductRow(row, stockMap);
+  const saved = mapProductRow(row, stockMap);
+  revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.products]);
+  return saved;
 }
 
 export async function archiveAdminProduct(id: string, ctx?: ServiceContext): Promise<void> {
@@ -319,4 +361,5 @@ export async function archiveAdminProduct(id: string, ctx?: ServiceContext): Pro
   if (error) {
     throwNormalizedDbError(error, "Failed to archive product.");
   }
+  revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.products]);
 }

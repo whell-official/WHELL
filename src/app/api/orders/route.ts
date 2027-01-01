@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { loadCatalog } from "@/lib/catalog/server";
+import { loadCatalogFresh } from "@/lib/catalog/server";
+import { CACHE_TAGS, revalidatePublicCatalog } from "@/lib/cache/public-cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { normalizeError } from "@/lib/errors/app-error";
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
 
   let products;
   try {
-    ({ products } = await loadCatalog());
+    ({ products } = await loadCatalogFresh());
   } catch (err) {
     const normalized = normalizeError(err, "database", "Unable to verify catalogue.");
     return bad(normalized.message, 503);
@@ -129,6 +130,10 @@ export async function POST(req: NextRequest) {
     }
     const normalized = normalizeError(rpcError, "checkout", "Could not place order. Please try again.");
     return bad(normalized.message, normalized.status);
+  }
+
+  if (!(rpcData as { duplicate?: boolean } | null)?.duplicate) {
+    revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.products]);
   }
 
   return NextResponse.json({ ok: true, order: rpcData });

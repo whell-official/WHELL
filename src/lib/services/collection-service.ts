@@ -2,7 +2,13 @@ import "server-only";
 import { collections as fallbackCollections } from "@/data/collections";
 import type { ServiceCollection, ServiceContext } from "./types";
 import {
+  CACHE_TAGS,
+  createCachedPublicQuery,
+  revalidatePublicCatalog,
+} from "@/lib/cache/public-cache";
+import {
   logFallbackUsage,
+  resolvePublicSupabase,
   resolveSupabase,
   shouldAllowFallback,
   throwNormalizedDbError,
@@ -46,8 +52,8 @@ function mapFallbackCollections(): ServiceCollection[] {
   }));
 }
 
-export async function listVisibleCollections(ctx?: ServiceContext): Promise<ServiceCollection[]> {
-  const supabase = await resolveSupabase(ctx);
+async function fetchVisibleCollectionsUncached(ctx?: ServiceContext): Promise<ServiceCollection[]> {
+  const supabase = resolvePublicSupabase(ctx);
 
   if (!supabase) {
     if (shouldAllowFallback(ctx)) {
@@ -74,12 +80,25 @@ export async function listVisibleCollections(ctx?: ServiceContext): Promise<Serv
   return ((data ?? []) as Record<string, unknown>[]).map(mapCollectionRow);
 }
 
-export async function getCollectionBySlug(
+const cachedListVisibleCollections = createCachedPublicQuery(
+  () => fetchVisibleCollectionsUncached(),
+  ["visible-collections"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.collections] }
+);
+
+export async function listVisibleCollections(ctx?: ServiceContext): Promise<ServiceCollection[]> {
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedListVisibleCollections();
+  }
+  return fetchVisibleCollectionsUncached(ctx);
+}
+
+async function fetchCollectionBySlugUncached(
   slug: string,
   ctx?: ServiceContext
 ): Promise<ServiceCollection | null> {
   if (!slug?.trim()) return null;
-  const supabase = await resolveSupabase(ctx);
+  const supabase = resolvePublicSupabase(ctx);
 
   if (!supabase) {
     if (shouldAllowFallback(ctx)) {
@@ -100,6 +119,23 @@ export async function getCollectionBySlug(
     throwNormalizedDbError(error, "Failed to load collection.");
   }
   return data ? mapCollectionRow(data as Record<string, unknown>) : null;
+}
+
+const cachedGetCollectionBySlug = createCachedPublicQuery(
+  (slug: string) => fetchCollectionBySlugUncached(slug),
+  ["collection-by-slug"],
+  { tags: [CACHE_TAGS.catalog, CACHE_TAGS.collections] }
+);
+
+export async function getCollectionBySlug(
+  slug: string,
+  ctx?: ServiceContext
+): Promise<ServiceCollection | null> {
+  if (!slug?.trim()) return null;
+  if (!ctx?.supabase && ctx?.allowFallback === undefined) {
+    return cachedGetCollectionBySlug(slug);
+  }
+  return fetchCollectionBySlugUncached(slug, ctx);
 }
 
 export async function listAdminCollections(ctx?: ServiceContext): Promise<ServiceCollection[]> {
@@ -143,5 +179,7 @@ export async function upsertAdminCollection(
     throwNormalizedDbError(error ?? new Error("Upsert failed"), "Failed to save collection.");
   }
 
-  return mapCollectionRow(data as Record<string, unknown>);
+  const saved = mapCollectionRow(data as Record<string, unknown>);
+  revalidatePublicCatalog([CACHE_TAGS.catalog, CACHE_TAGS.collections]);
+  return saved;
 }
