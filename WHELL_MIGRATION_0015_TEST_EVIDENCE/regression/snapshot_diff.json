@@ -1,0 +1,66 @@
+{
+  "columns": {
+    "before": 112,
+    "after": 165,
+    "addedCount": 53,
+    "removedCount": 0,
+    "removed": []
+  },
+  "constraints": {
+    "before": 42,
+    "after": 62,
+    "addedCount": 22,
+    "removedCount": 2,
+    "removed": [
+      "media_assets,media_assets_category_check,c,\"CHECK ((category = ANY (ARRAY['gallery'::text, 'thumbnail'::text, 'feature'::text, 'model'::text, 'layer'::text, 'collection'::text, 'branding'::text, 'admin'::text, 'temporary'::text])))\"",
+      "products,products_status_check,c,\"CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))\""
+    ]
+  },
+  "foreign_keys": {
+    "before": 11,
+    "after": 21,
+    "addedCount": 10,
+    "removedCount": 0,
+    "removed": []
+  },
+  "indexes": {
+    "before": 29,
+    "after": 39,
+    "addedCount": 10,
+    "removedCount": 0,
+    "removed": []
+  },
+  "triggers": {
+    "before": 8,
+    "after": 12,
+    "addedCount": 4,
+    "removedCount": 0,
+    "removed": []
+  },
+  "policies": {
+    "before": 27,
+    "after": 37,
+    "addedCount": 14,
+    "removedCount": 4,
+    "removed": [
+      "collections,collections_public_read,PERMISSIVE,\"{anon,authenticated}\",SELECT,((status = 'published'::text) OR private.has_staff_or_admin_role()),",
+      "product_variants,variants_public_read,PERMISSIVE,\"{anon,authenticated}\",SELECT,\"(EXISTS ( SELECT 1",
+      "  WHERE ((p.id = product_variants.product_id) AND ((p.status = 'published'::text) OR private.has_staff_or_admin_role()))))\",",
+      "products,products_public_read,PERMISSIVE,\"{anon,authenticated}\",SELECT,((status = 'published'::text) OR private.has_staff_or_admin_role()),"
+    ]
+  },
+  "role_table_grants": {
+    "before": 174,
+    "after": 204,
+    "addedCount": 30,
+    "removedCount": 0,
+    "removed": []
+  },
+  "functions": {
+    "before": 9,
+    "after": 11,
+    "addedCount": 2,
+    "removedCount": 0,
+    "removed": []
+  }
+}

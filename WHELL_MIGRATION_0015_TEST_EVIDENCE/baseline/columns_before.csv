@@ -1,0 +1,113 @@
+table_name,column_name,ordinal_position,data_type,is_nullable,column_default
+audit_logs,id,1,uuid,NO,gen_random_uuid()
+audit_logs,actor_id,2,uuid,YES,
+audit_logs,actor_email,3,text,NO,''::text
+audit_logs,action,4,text,NO,
+audit_logs,resource,5,text,NO,
+audit_logs,details,6,jsonb,NO,'{}'::jsonb
+audit_logs,created_at,7,timestamp with time zone,NO,now()
+collections,id,1,text,NO,
+collections,slug,2,text,NO,
+collections,name,3,text,NO,
+collections,drop_label,4,text,NO,''::text
+collections,description,5,text,NO,''::text
+collections,image_url,6,text,NO,''::text
+collections,status,7,text,NO,'published'::text
+collections,created_at,8,timestamp with time zone,NO,now()
+collections,updated_at,9,timestamp with time zone,NO,now()
+media_assets,id,1,uuid,NO,gen_random_uuid()
+media_assets,name,2,text,NO,
+media_assets,object_key,3,text,NO,
+media_assets,url,4,text,NO,
+media_assets,kind,5,text,NO,
+media_assets,mime,6,text,NO,
+media_assets,size_bytes,7,bigint,NO,
+media_assets,uploaded_by,8,uuid,YES,
+media_assets,created_at,9,timestamp with time zone,NO,now()
+media_assets,product_id,10,text,YES,
+media_assets,collection_id,11,text,YES,
+media_assets,category,12,text,NO,'gallery'::text
+media_assets,original_filename,13,text,NO,''::text
+media_assets,status,14,text,NO,'pending'::text
+media_assets,sort_order,15,integer,NO,0
+media_assets,layer_mesh_name,16,text,YES,
+media_assets,is_public,17,boolean,NO,false
+media_assets,updated_at,18,timestamp with time zone,NO,now()
+order_items,id,1,uuid,NO,gen_random_uuid()
+order_items,order_id,2,uuid,NO,
+order_items,product_id,3,text,NO,
+order_items,product_name,4,text,NO,
+order_items,size,5,text,NO,
+order_items,qty,6,integer,NO,
+order_items,unit_price,7,integer,NO,
+order_items,created_at,8,timestamp with time zone,NO,now()
+orders,id,1,uuid,NO,gen_random_uuid()
+orders,order_number,2,text,NO,
+orders,user_id,3,uuid,YES,
+orders,customer_name,4,text,NO,
+orders,customer_email,5,text,NO,
+orders,customer_phone,6,text,NO,''::text
+orders,shipping_address,7,jsonb,NO,'{}'::jsonb
+orders,subtotal,8,integer,NO,
+orders,status,9,text,NO,'placed'::text
+orders,payment_status,10,text,NO,'demo'::text
+orders,is_demo,11,boolean,NO,true
+orders,created_at,12,timestamp with time zone,NO,now()
+orders,updated_at,13,timestamp with time zone,NO,now()
+orders,idempotency_key,14,text,YES,
+product_variants,id,1,uuid,NO,gen_random_uuid()
+product_variants,product_id,2,text,NO,
+product_variants,size,3,text,NO,
+product_variants,color,4,text,NO,''::text
+product_variants,sku,5,text,NO,''::text
+product_variants,stock,6,integer,NO,0
+product_variants,reserved,7,integer,NO,0
+product_variants,created_at,8,timestamp with time zone,NO,now()
+product_variants,updated_at,9,timestamp with time zone,NO,now()
+products,id,1,text,NO,
+products,slug,2,text,NO,
+products,name,3,text,NO,
+products,description,4,text,NO,''::text
+products,collection_id,5,text,NO,
+products,category,6,text,NO,'Runner'::text
+products,price,7,integer,YES,
+products,price_is_sample,8,boolean,NO,false
+products,currency,9,text,NO,'INR'::text
+products,colors,10,jsonb,NO,'[]'::jsonb
+products,images,11,jsonb,NO,'[]'::jsonb
+products,model_url,12,text,YES,
+products,poster_url,13,text,NO,''::text
+products,layers,14,jsonb,NO,'[]'::jsonb
+products,features,15,jsonb,NO,'[]'::jsonb
+products,materials,16,text,YES,
+products,care,17,text,YES,
+products,on_foot_images,18,jsonb,NO,'[]'::jsonb
+products,release_date,19,text,YES,
+products,theme,20,jsonb,NO,'{}'::jsonb
+products,is_home_demo,21,boolean,NO,false
+products,status,22,text,NO,'published'::text
+products,created_at,23,timestamp with time zone,NO,now()
+products,updated_at,24,timestamp with time zone,NO,now()
+profiles,id,1,uuid,NO,
+profiles,full_name,2,text,NO,''::text
+profiles,phone,3,text,NO,''::text
+profiles,marketing_updates,4,boolean,NO,false
+profiles,created_at,5,timestamp with time zone,NO,now()
+profiles,updated_at,6,timestamp with time zone,NO,now()
+profiles,email,7,text,NO,''::text
+site_settings,id,1,text,NO,'default'::text
+site_settings,announcement,2,jsonb,NO,"'[""WHELL"", ""FIT RAT"", ""DROP 001""]'::jsonb"
+site_settings,tagline,3,text,NO,'leave a legacy'::text
+site_settings,hero,4,jsonb,NO,'{}'::jsonb
+site_settings,positioning,5,text,NO,''::text
+site_settings,featured_product_ids,6,jsonb,NO,'[]'::jsonb
+site_settings,delivery_note,7,text,NO,''::text
+site_settings,contact_email,8,text,NO,''::text
+site_settings,socials,9,jsonb,NO,'[]'::jsonb
+site_settings,updated_at,10,timestamp with time zone,NO,now()
+user_roles,id,1,uuid,NO,gen_random_uuid()
+user_roles,user_id,2,uuid,NO,
+user_roles,role,3,text,NO,'customer'::text
+user_roles,is_active,4,boolean,NO,true
+user_roles,created_at,5,timestamp with time zone,NO,now()
+user_roles,updated_at,6,timestamp with time zone,NO,now()

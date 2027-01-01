@@ -1,0 +1,43 @@
+table_name,conname,contype,definition
+audit_logs,audit_logs_actor_id_fkey,f,FOREIGN KEY (actor_id) REFERENCES auth.users(id) ON DELETE SET NULL
+audit_logs,audit_logs_pkey,p,PRIMARY KEY (id)
+collections,collections_pkey,p,PRIMARY KEY (id)
+collections,collections_slug_key,u,UNIQUE (slug)
+collections,collections_status_check,c,"CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'archived'::text])))"
+media_assets,media_assets_category_check,c,"CHECK ((category = ANY (ARRAY['gallery'::text, 'thumbnail'::text, 'feature'::text, 'model'::text, 'layer'::text, 'collection'::text, 'branding'::text, 'admin'::text, 'temporary'::text])))"
+media_assets,media_assets_collection_id_fkey,f,FOREIGN KEY (collection_id) REFERENCES collections(id) ON DELETE SET NULL
+media_assets,media_assets_kind_check,c,"CHECK ((kind = ANY (ARRAY['image'::text, 'glb'::text, 'video'::text, 'document'::text])))"
+media_assets,media_assets_object_key_key,u,UNIQUE (object_key)
+media_assets,media_assets_pkey,p,PRIMARY KEY (id)
+media_assets,media_assets_product_id_fkey,f,FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+media_assets,media_assets_size_bytes_check,c,CHECK ((size_bytes >= 0))
+media_assets,media_assets_status_check,c,"CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'deleted'::text])))"
+media_assets,media_assets_uploaded_by_fkey,f,FOREIGN KEY (uploaded_by) REFERENCES auth.users(id) ON DELETE SET NULL
+order_items,order_items_order_id_fkey,f,FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+order_items,order_items_pkey,p,PRIMARY KEY (id)
+order_items,order_items_product_id_fkey,f,FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
+order_items,order_items_qty_check,c,CHECK (((qty >= 1) AND (qty <= 10)))
+order_items,order_items_unit_price_check,c,CHECK ((unit_price >= 0))
+orders,orders_order_number_key,u,UNIQUE (order_number)
+orders,orders_payment_status_check,c,"CHECK ((payment_status = ANY (ARRAY['demo'::text, 'pending'::text, 'paid'::text, 'failed'::text, 'refunded'::text])))"
+orders,orders_pkey,p,PRIMARY KEY (id)
+orders,orders_status_check,c,"CHECK ((status = ANY (ARRAY['placed'::text, 'packed'::text, 'shipped'::text, 'delivered'::text, 'cancelled'::text])))"
+orders,orders_subtotal_check,c,CHECK ((subtotal >= 0))
+orders,orders_user_id_fkey,f,FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL
+product_variants,product_variants_pkey,p,PRIMARY KEY (id)
+product_variants,product_variants_product_id_fkey,f,FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+product_variants,product_variants_product_id_size_key,u,"UNIQUE (product_id, size)"
+product_variants,product_variants_reserved_check,c,CHECK ((reserved >= 0))
+product_variants,product_variants_stock_check,c,CHECK ((stock >= 0))
+products,products_collection_id_fkey,f,FOREIGN KEY (collection_id) REFERENCES collections(id) ON DELETE RESTRICT
+products,products_pkey,p,PRIMARY KEY (id)
+products,products_price_check,c,CHECK (((price IS NULL) OR (price >= 0)))
+products,products_slug_key,u,UNIQUE (slug)
+products,products_status_check,c,"CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))"
+profiles,profiles_id_fkey,f,FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
+profiles,profiles_pkey,p,PRIMARY KEY (id)
+site_settings,site_settings_pkey,p,PRIMARY KEY (id)
+user_roles,user_roles_pkey,p,PRIMARY KEY (id)
+user_roles,user_roles_role_check,c,"CHECK ((role = ANY (ARRAY['customer'::text, 'staff'::text, 'admin'::text, 'super_admin'::text])))"
+user_roles,user_roles_user_id_fkey,f,FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+user_roles,user_roles_user_id_key,u,UNIQUE (user_id)

@@ -1,0 +1,12 @@
+table_name,conname,column_name,referenced_table,referenced_column,confdeltype
+audit_logs,audit_logs_actor_id_fkey,actor_id,users,id,n
+media_assets,media_assets_collection_id_fkey,collection_id,collections,id,n
+media_assets,media_assets_product_id_fkey,product_id,products,id,n
+media_assets,media_assets_uploaded_by_fkey,uploaded_by,users,id,n
+order_items,order_items_order_id_fkey,order_id,orders,id,c
+order_items,order_items_product_id_fkey,product_id,products,id,r
+orders,orders_user_id_fkey,user_id,users,id,n
+product_variants,product_variants_product_id_fkey,product_id,products,id,c
+products,products_collection_id_fkey,collection_id,collections,id,r
+profiles,profiles_id_fkey,id,users,id,c
+user_roles,user_roles_user_id_fkey,user_id,users,id,c

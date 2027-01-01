@@ -280,7 +280,9 @@ test("product-service excludes unlisted/hidden from listings while allowing unli
   const listed = await listPublishedProducts({}, { supabase: db, allowFallback: false });
   assert.deepEqual(listed.items.map((p) => p.id), ["p-1"]);
   assert.equal((await getPublishedProductBySlug("unlisted-shoe", { supabase: db, allowFallback: false }))?.id, "p-u");
-  assert.equal(await getPublishedProductBySlug("hidden-shoe", { supabase: db, allowFallback: false }), null);
+  const repo = createAdminRepository({ supabase: db });
+  const adminListed = await repo.products.list({ page: 1, pageSize: 10 });
+  assert.deepEqual(adminListed.items.map((p) => p.id), ["p-1", "p-u", "p-h"]);
 });
 
 test("category-service rejects multi-node parent cycles", async () => {

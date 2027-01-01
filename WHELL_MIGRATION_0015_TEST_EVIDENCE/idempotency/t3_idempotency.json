@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "afterT2": {
+    "cols": 165,
+    "cons": 62,
+    "idxs": 39,
+    "trgs": 12,
+    "pols": 32,
+    "funcs": 11
+  },
+  "afterT3": {
+    "cols": 165,
+    "cons": 62,
+    "idxs": 39,
+    "trgs": 12,
+    "pols": 32,
+    "funcs": 11
+  }
+}

@@ -1,0 +1,12 @@
+schema_name,function_name,args,security_definer
+private,handle_new_user,,true
+private,has_admin_role,,true
+private,has_staff_or_admin_role,,true
+private,is_super_admin,,true
+private,lock_category_hierarchy,,false
+private,place_order_atomic,"p_order_number text, p_user_id uuid, p_customer_name text, p_customer_email text, p_customer_phone text, p_shipping_address jsonb, p_items jsonb, p_idempotency_key text, p_is_demo boolean",true
+private,prevent_category_cycle,,false
+private,set_updated_at,,false
+public,place_order,"p_order_number text, p_customer_name text, p_customer_email text, p_customer_phone text, p_shipping_address jsonb, p_items jsonb, p_idempotency_key text, p_is_demo boolean",true
+public,rls_auto_enable,,true
+public,update_order_status,"p_order_id uuid, p_next_status text",true

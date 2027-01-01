@@ -1,0 +1,42 @@
+{
+  "j1": {
+    "status": "FAIL",
+    "j1": {
+      "ok": false,
+      "code": "42883",
+      "message": "function pg_catalog.coalesce(text, unknown) does not exist"
+    },
+    "j1Stock": 5
+  },
+  "j2": {
+    "status": "FAIL",
+    "j2": {
+      "ok": false,
+      "code": "42883",
+      "message": "function pg_catalog.coalesce(text, unknown) does not exist"
+    },
+    "j2Stock": 5
+  },
+  "j3": {
+    "status": "FAIL",
+    "j3": {
+      "ok": false,
+      "code": "42883",
+      "message": "function pg_catalog.coalesce(text, unknown) does not exist"
+    },
+    "j3Stock": 5
+  },
+  "j4": {
+    "status": "PASS",
+    "j4Low": {
+      "ok": false,
+      "code": "42883",
+      "message": "function pg_catalog.coalesce(text, unknown) does not exist"
+    },
+    "j4Draft": {
+      "ok": false,
+      "code": "42883",
+      "message": "function pg_catalog.coalesce(text, unknown) does not exist"
+    }
+  }
+}

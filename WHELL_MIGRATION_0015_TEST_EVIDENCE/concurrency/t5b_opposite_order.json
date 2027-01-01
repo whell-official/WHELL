@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "waitT5b": {
+    "pid": 16294,
+    "wait_event_type": "Lock",
+    "wait_event": "advisory",
+    "state": "active"
+  },
+  "t5bC2FirstRes": {
+    "ok": true
+  },
+  "t5bC2SecondRes": {
+    "ok": true
+  },
+  "finalT5b": [
+    {
+      "id": "c_a",
+      "parent_id": "c_root"
+    },
+    {
+      "id": "c_b",
+      "parent_id": "c_root"
+    },
+    {
+      "id": "c_root",
+      "parent_id": null
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+tablename,policyname,permissive,roles,cmd,qual,with_check
+audit_logs,audit_admin_read,PERMISSIVE,{authenticated},SELECT,private.has_admin_role(),
+audit_logs,audit_staff_insert,PERMISSIVE,{authenticated},INSERT,,private.has_staff_or_admin_role()
+categories,categories_admin_write,PERMISSIVE,{authenticated},ALL,private.has_admin_role(),private.has_admin_role()
+categories,categories_anon_read,PERMISSIVE,{anon},SELECT,(is_visible = true),
+categories,categories_auth_read,PERMISSIVE,{authenticated},SELECT,((is_visible = true) OR private.has_staff_or_admin_role()),
+collections,collections_admin_write,PERMISSIVE,{authenticated},ALL,private.has_admin_role(),private.has_admin_role()
+collections,collections_anon_read,PERMISSIVE,{anon},SELECT,((status = 'published'::text) AND (is_visible = true)),
+collections,collections_auth_read,PERMISSIVE,{authenticated},SELECT,(((status = 'published'::text) AND (is_visible = true)) OR private.has_staff_or_admin_role()),
+homepage_sections,homepage_sections_admin_write,PERMISSIVE,{authenticated},ALL,private.has_admin_role(),private.has_admin_role()
+homepage_sections,homepage_sections_anon_read,PERMISSIVE,{anon},SELECT,(is_visible = true),
+homepage_sections,homepage_sections_auth_read,PERMISSIVE,{authenticated},SELECT,((is_visible = true) OR private.has_staff_or_admin_role()),
+media_assets,media_admin_write,PERMISSIVE,{authenticated},ALL,private.has_admin_role(),private.has_admin_role()
+media_assets,media_public_active_read,PERMISSIVE,"{anon,authenticated}",SELECT,((status = 'active'::text) AND (is_public = true)),
+media_assets,media_staff_read,PERMISSIVE,{authenticated},SELECT,private.has_staff_or_admin_role(),
+order_items,order_items_select_own_or_staff,PERMISSIVE,{authenticated},SELECT,"(private.has_staff_or_admin_role() OR (EXISTS ( SELECT 1
+   FROM orders o
+  WHERE ((o.id = order_items.order_id) AND (o.user_id = ( SELECT auth.uid() AS uid))))))",
+orders,orders_select_own_or_staff,PERMISSIVE,{authenticated},SELECT,((( SELECT auth.uid() AS uid) = user_id) OR private.has_staff_or_admin_role()),
+product_variants,variants_anon_read,PERMISSIVE,{anon},SELECT,"(EXISTS ( SELECT 1
+   FROM products p
+  WHERE ((p.id = product_variants.product_id) AND (p.status = 'published'::text) AND (p.visibility = ANY (ARRAY['public'::text, 'unlisted'::text])))))",
+product_variants,variants_auth_read,PERMISSIVE,{authenticated},SELECT,"(private.has_staff_or_admin_role() OR (EXISTS ( SELECT 1
+   FROM products p
+  WHERE ((p.id = product_variants.product_id) AND (p.status = 'published'::text) AND (p.visibility = ANY (ARRAY['public'::text, 'unlisted'::text]))))))",
+product_variants,variants_staff_admin_write,PERMISSIVE,{authenticated},ALL,private.has_staff_or_admin_role(),private.has_staff_or_admin_role()
+products,products_admin_write,PERMISSIVE,{authenticated},ALL,private.has_admin_role(),private.has_admin_role()
+products,products_anon_read,PERMISSIVE,{anon},SELECT,"((status = 'published'::text) AND (visibility = ANY (ARRAY['public'::text, 'unlisted'::text])))",
+products,products_auth_read,PERMISSIVE,{authenticated},SELECT,"(((status = 'published'::text) AND (visibility = ANY (ARRAY['public'::text, 'unlisted'::text]))) OR private.has_staff_or_admin_role())",
+profiles,profiles_select_admin,PERMISSIVE,{authenticated},SELECT,private.has_admin_role(),
+profiles,profiles_select_own,PERMISSIVE,{authenticated},SELECT,(( SELECT auth.uid() AS uid) = id),
+profiles,profiles_update_own,PERMISSIVE,{authenticated},UPDATE,(( SELECT auth.uid() AS uid) = id),(( SELECT auth.uid() AS uid) = id)
+site_settings,site_settings_admin_write,PERMISSIVE,{authenticated},ALL,private.has_admin_role(),private.has_admin_role()
+site_settings,site_settings_public_read,PERMISSIVE,"{anon,authenticated}",SELECT,true,
+user_roles,user_roles_delete_super_admin,PERMISSIVE,{authenticated},DELETE,private.is_super_admin(),
+user_roles,user_roles_insert_super_admin,PERMISSIVE,{authenticated},INSERT,,private.is_super_admin()
+user_roles,user_roles_select_admin,PERMISSIVE,{authenticated},SELECT,private.has_admin_role(),
+user_roles,user_roles_select_own,PERMISSIVE,{authenticated},SELECT,(( SELECT auth.uid() AS uid) = user_id),
+user_roles,user_roles_update_super_admin,PERMISSIVE,{authenticated},UPDATE,private.is_super_admin(),private.is_super_admin()

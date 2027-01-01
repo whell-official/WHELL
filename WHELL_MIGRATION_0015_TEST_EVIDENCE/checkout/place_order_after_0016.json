@@ -1,0 +1,24 @@
+[
+  {
+    "nspname": "private",
+    "proname": "place_order_atomic",
+    "args": "p_order_number text, p_user_id uuid, p_customer_name text, p_customer_email text, p_customer_phone text, p_shipping_address jsonb, p_items jsonb, p_idempotency_key text, p_is_demo boolean",
+    "owner": "postgres",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "proacl": "{postgres=X/postgres}"
+  },
+  {
+    "nspname": "public",
+    "proname": "place_order",
+    "args": "p_order_number text, p_customer_name text, p_customer_email text, p_customer_phone text, p_shipping_address jsonb, p_items jsonb, p_idempotency_key text, p_is_demo boolean",
+    "owner": "postgres",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "proacl": "{postgres=X/postgres,authenticated=X/postgres}"
+  }
+]

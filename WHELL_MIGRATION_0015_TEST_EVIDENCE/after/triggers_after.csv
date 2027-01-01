@@ -1,0 +1,13 @@
+table_name,trigger_name,definition
+categories,trg_categories_lock_hierarchy,CREATE TRIGGER trg_categories_lock_hierarchy BEFORE INSERT OR UPDATE OF parent_id ON public.categories FOR EACH STATEMENT EXECUTE FUNCTION private.lock_category_hierarchy()
+categories,trg_categories_prevent_cycle,CREATE TRIGGER trg_categories_prevent_cycle BEFORE INSERT OR UPDATE OF parent_id ON public.categories FOR EACH ROW EXECUTE FUNCTION private.prevent_category_cycle()
+categories,trg_categories_updated_at,CREATE TRIGGER trg_categories_updated_at BEFORE UPDATE ON public.categories FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+collections,trg_collections_updated_at,CREATE TRIGGER trg_collections_updated_at BEFORE UPDATE ON public.collections FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+homepage_sections,trg_homepage_sections_updated_at,CREATE TRIGGER trg_homepage_sections_updated_at BEFORE UPDATE ON public.homepage_sections FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+media_assets,trg_media_assets_updated_at,CREATE TRIGGER trg_media_assets_updated_at BEFORE UPDATE ON public.media_assets FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+orders,trg_orders_updated_at,CREATE TRIGGER trg_orders_updated_at BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+product_variants,trg_product_variants_updated_at,CREATE TRIGGER trg_product_variants_updated_at BEFORE UPDATE ON public.product_variants FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+products,trg_products_updated_at,CREATE TRIGGER trg_products_updated_at BEFORE UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+profiles,trg_profiles_updated_at,CREATE TRIGGER trg_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+site_settings,trg_site_settings_updated_at,CREATE TRIGGER trg_site_settings_updated_at BEFORE UPDATE ON public.site_settings FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+user_roles,trg_user_roles_updated_at,CREATE TRIGGER trg_user_roles_updated_at BEFORE UPDATE ON public.user_roles FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()

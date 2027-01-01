@@ -16,7 +16,7 @@ import {
 } from "./service-utils";
 
 const PRODUCT_SELECT =
-  "id, slug, name, description, collection_id, category, price, price_is_sample, currency, colors, images, model_url, poster_url, layers, features, materials, care, on_foot_images, release_date, theme, is_home_demo, status, created_at, updated_at";
+  "id, slug, name, description, short_description, brand, collection_id, category, category_id, price, sale_price, price_is_sample, currency, sku, colors, images, model_url, poster_url, layers, features, materials, care, on_foot_images, release_date, theme, is_home_demo, is_featured, is_new_arrival, is_bestseller, visibility, seo_title, seo_description, status, created_at, updated_at";
 
 const DEFAULT_SIZES = ["UK 6", "UK 7", "UK 8", "UK 9", "UK 10", "UK 11"];
 
@@ -121,6 +121,7 @@ export async function listPublishedProducts(
     .from("products")
     .select(PRODUCT_SELECT, { count: "exact" })
     .eq("status", "published")
+    .eq("visibility", "public")
     .order("id", { ascending: true })
     .range(from, to);
 
@@ -152,7 +153,6 @@ export async function listPublishedProducts(
     supabase,
     rows.map((r) => String(r.id))
   );
-  // Storefront listings, search, and collection queries exclude hidden and unlisted products.
   const items = rows
     .map((r) => mapProductRow(r, stockMap))
     .filter((p) => p.visibility === "public");
@@ -230,7 +230,7 @@ export async function getProductById(
   const row = data as Record<string, unknown>;
   const stockMap = await fetchVariantStockMap(supabase, [String(row.id)]);
   const product = mapProductRow(row, stockMap);
-  return product.visibility === "hidden" ? null : product;
+  return !options?.includeDrafts && product.visibility === "hidden" ? null : product;
 }
 
 export async function listAdminProducts(
@@ -261,11 +261,8 @@ export async function listAdminProducts(
     supabase,
     rows.map((r) => String(r.id))
   );
-  // Storefront listings, search, and collection queries exclude hidden and unlisted products.
-  const items = rows
-    .map((r) => mapProductRow(r, stockMap))
-    .filter((p) => p.visibility === "public");
-  const total = typeof count === "number" ? Math.min(count, items.length === rows.length ? count : items.length) : items.length;
+  const items = rows.map((r) => mapProductRow(r, stockMap));
+  const total = typeof count === "number" ? count : items.length;
 
   return {
     items,

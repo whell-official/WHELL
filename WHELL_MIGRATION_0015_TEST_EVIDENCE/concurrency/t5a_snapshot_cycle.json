@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "pid1": {
+    "pid": 16293,
+    "iso": "read committed"
+  },
+  "pid2": {
+    "pid": 16294,
+    "iso": "read committed"
+  },
+  "waitInfo": {
+    "pid": 16294,
+    "wait_event_type": "Lock",
+    "wait_event": "advisory",
+    "state": "active"
+  },
+  "locks": [
+    {
+      "pid": 16294,
+      "locktype": "advisory",
+      "mode": "ExclusiveLock",
+      "granted": false
+    },
+    {
+      "pid": 16293,
+      "locktype": "advisory",
+      "mode": "ExclusiveLock",
+      "granted": true
+    }
+  ],
+  "c2Res": {
+    "ok": false,
+    "code": "P0001",
+    "message": "Category hierarchy cycle or max depth (16 levels) exceeded for category c_b."
+  },
+  "finalT5a": [
+    {
+      "id": "c_a",
+      "parent_id": "c_b"
+    },
+    {
+      "id": "c_b",
+      "parent_id": null
+    }
+  ]
+}

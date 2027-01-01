@@ -1,0 +1,40 @@
+tablename,indexname,indexdef
+audit_logs,audit_logs_pkey,CREATE UNIQUE INDEX audit_logs_pkey ON public.audit_logs USING btree (id)
+audit_logs,idx_audit_logs_created_at,CREATE INDEX idx_audit_logs_created_at ON public.audit_logs USING btree (created_at DESC)
+categories,categories_pkey,CREATE UNIQUE INDEX categories_pkey ON public.categories USING btree (id)
+categories,categories_slug_key,CREATE UNIQUE INDEX categories_slug_key ON public.categories USING btree (slug)
+categories,idx_categories_visible_order,"CREATE INDEX idx_categories_visible_order ON public.categories USING btree (is_visible, display_order)"
+collections,collections_pkey,CREATE UNIQUE INDEX collections_pkey ON public.collections USING btree (id)
+collections,collections_slug_key,CREATE UNIQUE INDEX collections_slug_key ON public.collections USING btree (slug)
+collections,idx_collections_visible_order,"CREATE INDEX idx_collections_visible_order ON public.collections USING btree (is_visible, display_order)"
+homepage_sections,homepage_sections_pkey,CREATE UNIQUE INDEX homepage_sections_pkey ON public.homepage_sections USING btree (id)
+homepage_sections,homepage_sections_section_key_key,CREATE UNIQUE INDEX homepage_sections_section_key_key ON public.homepage_sections USING btree (section_key)
+homepage_sections,idx_homepage_sections_visible_order,"CREATE INDEX idx_homepage_sections_visible_order ON public.homepage_sections USING btree (is_visible, display_order)"
+media_assets,idx_media_assets_category_status,"CREATE INDEX idx_media_assets_category_status ON public.media_assets USING btree (category, status, created_at DESC)"
+media_assets,idx_media_assets_collection_role,"CREATE INDEX idx_media_assets_collection_role ON public.media_assets USING btree (collection_id, media_role, sort_order) WHERE (status = 'active'::text)"
+media_assets,idx_media_assets_product_category,"CREATE INDEX idx_media_assets_product_category ON public.media_assets USING btree (product_id, category, sort_order) WHERE (status = 'active'::text)"
+media_assets,idx_media_assets_status,CREATE INDEX idx_media_assets_status ON public.media_assets USING btree (status)
+media_assets,idx_media_assets_uploaded_by_status,"CREATE INDEX idx_media_assets_uploaded_by_status ON public.media_assets USING btree (uploaded_by, status) WHERE (status = 'pending'::text)"
+media_assets,media_assets_object_key_key,CREATE UNIQUE INDEX media_assets_object_key_key ON public.media_assets USING btree (object_key)
+media_assets,media_assets_pkey,CREATE UNIQUE INDEX media_assets_pkey ON public.media_assets USING btree (id)
+order_items,idx_order_items_order_id,CREATE INDEX idx_order_items_order_id ON public.order_items USING btree (order_id)
+order_items,order_items_pkey,CREATE UNIQUE INDEX order_items_pkey ON public.order_items USING btree (id)
+orders,idx_orders_created_at,CREATE INDEX idx_orders_created_at ON public.orders USING btree (created_at DESC)
+orders,idx_orders_idempotency_key,CREATE UNIQUE INDEX idx_orders_idempotency_key ON public.orders USING btree (idempotency_key) WHERE (idempotency_key IS NOT NULL)
+orders,idx_orders_user_id,CREATE INDEX idx_orders_user_id ON public.orders USING btree (user_id)
+orders,orders_order_number_key,CREATE UNIQUE INDEX orders_order_number_key ON public.orders USING btree (order_number)
+orders,orders_pkey,CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)
+product_variants,idx_product_variants_product_id,CREATE INDEX idx_product_variants_product_id ON public.product_variants USING btree (product_id)
+product_variants,product_variants_pkey,CREATE UNIQUE INDEX product_variants_pkey ON public.product_variants USING btree (id)
+product_variants,product_variants_product_id_size_key,"CREATE UNIQUE INDEX product_variants_product_id_size_key ON public.product_variants USING btree (product_id, size)"
+products,idx_products_category_id,CREATE INDEX idx_products_category_id ON public.products USING btree (category_id)
+products,idx_products_collection_id,CREATE INDEX idx_products_collection_id ON public.products USING btree (collection_id)
+products,idx_products_featured,CREATE INDEX idx_products_featured ON public.products USING btree (is_featured) WHERE (status = 'published'::text)
+products,idx_products_status,CREATE INDEX idx_products_status ON public.products USING btree (status)
+products,products_pkey,CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)
+products,products_slug_key,CREATE UNIQUE INDEX products_slug_key ON public.products USING btree (slug)
+profiles,profiles_pkey,CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)
+site_settings,site_settings_pkey,CREATE UNIQUE INDEX site_settings_pkey ON public.site_settings USING btree (id)
+user_roles,idx_user_roles_role,CREATE INDEX idx_user_roles_role ON public.user_roles USING btree (role) WHERE (is_active = true)
+user_roles,user_roles_pkey,CREATE UNIQUE INDEX user_roles_pkey ON public.user_roles USING btree (id)
+user_roles,user_roles_user_id_key,CREATE UNIQUE INDEX user_roles_user_id_key ON public.user_roles USING btree (user_id)

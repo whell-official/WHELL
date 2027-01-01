@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "before": {
+    "cols": 112,
+    "cons": 42,
+    "idxs": 29,
+    "trgs": 8,
+    "pols": 23,
+    "funcs": 9
+  },
+  "afterRollback": {
+    "cols": 112,
+    "cons": 42,
+    "idxs": 29,
+    "trgs": 8,
+    "pols": 23,
+    "funcs": 9
+  },
+  "catReg": {
+    "cat": null,
+    "hp": null
+  }
+}

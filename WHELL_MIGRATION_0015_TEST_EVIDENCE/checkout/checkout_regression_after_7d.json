@@ -1,0 +1,84 @@
+{
+  "j1": {
+    "status": "PASS",
+    "j1": {
+      "ok": true,
+      "out": {
+        "order_id": "fe3a8142-e9ec-43d9-a869-dc336cb59c44",
+        "subtotal": 15998,
+        "duplicate": false,
+        "order_number": "STG-DEMO-1"
+      }
+    },
+    "j1Stock": 3,
+    "j1Order": {
+      "subtotal": 15998,
+      "payment_status": "demo",
+      "is_demo": true
+    }
+  },
+  "j2": {
+    "status": "PASS",
+    "j2": {
+      "ok": true,
+      "out": {
+        "order_id": "aae2a042-f3ad-423f-87ae-ef0c2c6acf5c",
+        "subtotal": 15998,
+        "duplicate": false,
+        "order_number": "STG-PROD-1"
+      }
+    },
+    "j2Stock": 3,
+    "j2Order": {
+      "subtotal": 15998,
+      "payment_status": "pending",
+      "is_demo": false
+    }
+  },
+  "j3": {
+    "status": "PASS",
+    "j3": {
+      "ok": true,
+      "out": {
+        "order_id": "fe3a8142-e9ec-43d9-a869-dc336cb59c44",
+        "subtotal": 15998,
+        "duplicate": true,
+        "order_number": "STG-DEMO-1"
+      }
+    },
+    "j3Stock": 3
+  },
+  "j4": {
+    "status": "PASS",
+    "j4Low": {
+      "ok": false,
+      "code": "P0001",
+      "message": "Insufficient stock for Public Shoe (UK 8)"
+    },
+    "j4Draft": {
+      "ok": false,
+      "code": "P0001",
+      "message": "Product unavailable: p_drf"
+    },
+    "j4Arch": {
+      "ok": false,
+      "code": "P0001",
+      "message": "Product unavailable: p_arc"
+    },
+    "conc1": {
+      "ok": true,
+      "out": {
+        "order_id": "2814afba-1f3e-4232-83e1-154992f3a368",
+        "subtotal": 15998,
+        "duplicate": false,
+        "order_number": "STG-CONC-1"
+      }
+    },
+    "conc2": {
+      "ok": false,
+      "code": "P0001",
+      "message": "Insufficient stock for Public Shoe (UK 10)"
+    },
+    "concStock": 1
+  }
+}
