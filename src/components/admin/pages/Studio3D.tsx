@@ -7,7 +7,19 @@ import { ModelViewer } from '@/components/admin/ModelViewer';
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Select, TabContent, TabList, Tabs, Tip } from '@/components/admin/ui';
 import { getBlob, putBlob, validateModelFile } from '@/lib/admin/assets';
 import { fmtDateTime, uid } from '@/lib/admin/data';
+import {
+  associateMediaWithProduct,
+  uploadMediaToR2,
+  type UploadedMediaAsset,
+} from '@/lib/storage/admin-upload';
 import type { Model3D, MeshInfo, Product } from '@/types/admin';
+
+interface RemoteProductSummary {
+  id: string;
+  name: string;
+  slug: string;
+  model_url?: string | null;
+}
 
 export default function Studio3D() {
   const { db, saveProduct, addMedia, logAudit } = useAppStore();
@@ -19,12 +31,45 @@ export default function Studio3D() {
   const [selected, setSelected] = useState('');
   const [validation, setValidation] = useState<{ errors: string[]; warnings: string[]; ok: boolean } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [remoteProducts, setRemoteProducts] = useState<RemoteProductSummary[]>([]);
+  const [r2Asset, setR2Asset] = useState<UploadedMediaAsset | null>(null);
+  const [r2Status, setR2Status] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [tab, setTab] = useState('scene');
   const modelInput = useRef<HTMLInputElement>(null);
   const posterInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const p = db.products.find(x => x.id === productId);
+    let cancelled = false;
+    (async () => {
+      try {
+        const [prodRes, mediaRes] = await Promise.all([
+          fetch('/api/admin/products', { cache: 'no-store' }),
+          fetch('/api/admin/media?kind=glb&limit=50', { cache: 'no-store' }),
+        ]);
+        const prodData = await prodRes.json().catch(() => null);
+        const mediaData = await mediaRes.json().catch(() => null);
+        if (!cancelled && prodRes.ok && prodData?.ok && Array.isArray(prodData.items)) {
+          setRemoteProducts(prodData.items);
+          if (prodData.items.length && !prodData.items.some((x: RemoteProductSummary) => x.id === productId)) {
+            setProductId(prodData.items[0].id);
+          }
+        }
+        if (!cancelled && mediaRes.ok && mediaData?.ok && Array.isArray(mediaData.items)) {
+          const match = (mediaData.items as UploadedMediaAsset[]).find(
+            (m) => m.product_id === productId && m.status === 'active'
+          );
+          setR2Asset(match ?? null);
+        }
+      } catch {
+        // Fallback to local store when API is unavailable.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [productId]);
+
+  useEffect(() => {
+    const p = db.products.find(x => x.id === productId) ?? db.products[0];
     if (!p) return;
     let cancelled = false;
     const model = { ...p.model, meshes: [...p.model.meshes] };
@@ -43,22 +88,82 @@ export default function Studio3D() {
   const patchMesh = (name: string, patch: Partial<MeshInfo>) => patchModel({ meshes: product!.model.meshes.map(m => m.name === name ? { ...m, ...patch } : m) });
 
   const uploadModel = async (file: File) => {
-    setUploading(true); setValidation(null);
+    setUploading(true);
+    setValidation(null);
+    setR2Status(null);
     const result = await validateModelFile(file);
     setValidation(result);
     if (result.ok && product) {
-      const assetId = uid('asset');
-      await putBlob(assetId, file);
+      const uploadRes = await uploadMediaToR2({
+        file,
+        mime: 'model/gltf-binary',
+        scope: 'products/models',
+        productId,
+      });
+
+      if (!uploadRes.ok) {
+        if (uploadRes.code === 'STORAGE_NOT_CONFIGURED') {
+          const assetId = uid('asset');
+          await putBlob(assetId, file);
+          const version = (product.model.version || 1) + 1;
+          patchModel({
+            status: 'VALIDATED', fileName: file.name, fileSize: file.size, meshCount: result.meshes.length, triangleCount: result.triangleCount,
+            meshes: result.meshes, url: URL.createObjectURL(file), assetId, version, updatedAt: new Date().toISOString(),
+            versions: [{ version, fileName: file.name, size: file.size, at: new Date().toISOString(), assetId }, ...(product.model.versions || [])],
+          });
+          setR2Status({ kind: 'error', text: 'R2 storage is not configured locally; saved preview to browser storage only.' });
+        } else {
+          setR2Status({ kind: 'error', text: uploadRes.error });
+        }
+        setUploading(false);
+        return;
+      }
+
+      setR2Asset(uploadRes.asset);
       const version = (product.model.version || 1) + 1;
       patchModel({
-        status: 'VALIDATED', fileName: file.name, fileSize: file.size, meshCount: result.meshes.length, triangleCount: result.triangleCount,
-        meshes: result.meshes, url: URL.createObjectURL(file), assetId, version, updatedAt: new Date().toISOString(),
-        versions: [{ version, fileName: file.name, size: file.size, at: new Date().toISOString(), assetId }, ...(product.model.versions || [])],
+        status: 'VALIDATED',
+        fileName: file.name,
+        fileSize: file.size,
+        meshCount: result.meshes.length,
+        triangleCount: result.triangleCount,
+        meshes: result.meshes,
+        url: URL.createObjectURL(file),
+        version,
+        updatedAt: new Date().toISOString(),
+        versions: [{ version, fileName: file.name, size: file.size, at: new Date().toISOString(), assetId: uploadRes.asset.id }, ...(product.model.versions || [])],
       });
-      addMedia({ id: uid('media'), name: file.name, type: 'MODEL', mime: 'model/gltf-binary', size: file.size, url: assetId, folder: 'Products / 3D Models', tags: ['glb', product.name], protected: false, versions: version, createdAt: new Date().toISOString() });
-      logAudit('MODEL_UPLOADED', product.id, product.model.fileName, file.name);
+      setR2Status({
+        kind: 'success',
+        text: `Uploaded "${uploadRes.asset.name}" to R2 and confirmed in Supabase (private until published).`,
+      });
+      logAudit('MODEL_UPLOADED', product.id, product.model.fileName, uploadRes.asset.object_key);
     }
     setUploading(false);
+  };
+
+  const togglePublishModel = async () => {
+    if (!r2Asset || publishing) return;
+    setPublishing(true);
+    setR2Status(null);
+    const nextPublic = !r2Asset.is_public;
+    const res = await associateMediaWithProduct({
+      mediaId: r2Asset.id,
+      productId,
+      isPublic: nextPublic,
+    });
+    setPublishing(false);
+    if (!res.ok) {
+      setR2Status({ kind: 'error', text: res.error });
+      return;
+    }
+    setR2Asset(res.asset);
+    setR2Status({
+      kind: 'success',
+      text: nextPublic
+        ? `Published "${res.asset.name}" to storefront product "${productId}".`
+        : `Unpublished "${res.asset.name}" (now private).`,
+    });
   };
   const uploadPoster = async (file: File) => {
     const reader = new FileReader();
@@ -79,14 +184,19 @@ export default function Studio3D() {
 
   if (!product) return <EmptyState title="No products available" description="Create a product before configuring a 3D model." />;
   const model = product.model;
+  const productOptions = remoteProducts.length
+    ? remoteProducts.map(p => ({ value: p.id, label: p.name }))
+    : db.products.map(p => ({ value: p.id, label: p.name }));
 
   return <div className="animate-in">
     <PageHeader eyebrow="Creative studio / 3D" title="3D model studio" description="Upload and validate genuine GLB assets, inspect real mesh names, and save viewer configuration per product." actions={<>
-      <Select value={productId} onValueChange={v => { setParams({ product: v }); setProductId(v); setSelected(''); }} options={db.products.map(p => ({ value: p.id, label: p.name }))} className="w-[240px]" />
-      <Button onClick={() => modelInput.current?.click()} disabled={uploading}><Upload size={14} /> {uploading ? 'Validating…' : 'Upload GLB'}</Button>
+      <Select value={productId} onValueChange={v => { setParams({ product: v }); setProductId(v); setSelected(''); setR2Status(null); }} options={productOptions} className="w-[240px]" />
+      <Button onClick={() => modelInput.current?.click()} disabled={uploading}><Upload size={14} /> {uploading ? 'Uploading to R2…' : 'Upload GLB'}</Button>
       <input ref={modelInput} type="file" accept=".glb,model/gltf-binary" className="hidden" onChange={e => e.target.files?.[0] && uploadModel(e.target.files[0])} />
+      {r2Asset && <Button variant={r2Asset.is_public ? 'secondary' : 'lime'} onClick={() => void togglePublishModel()} disabled={publishing}>{publishing ? 'Updating…' : r2Asset.is_public ? 'Unpublish 3D model' : 'Publish to storefront'}</Button>}
       <Button variant="primary" onClick={save}><Save size={14} /> Save settings</Button>
     </>} />
+    {r2Status && <div role="status" className={`mb-4 rounded-lg border px-4 py-3 text-xs ${r2Status.kind === 'error' ? 'border-[rgba(239,68,68,.35)] bg-[rgba(239,68,68,.08)] text-[#EF4444]' : 'border-[rgba(34,197,94,.35)] bg-[rgba(34,197,94,.08)] text-[#22C55E]'}`}>{r2Status.text}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4">
         <ModelViewer model={model} wireframe={wireframe} grid bounds={bounds} selectedMesh={selected} onSelectMesh={setSelected} onMeshes={() => {}} height={420} />

@@ -121,6 +121,7 @@ interface MockState {
   r2DeletedKeys: string[];
   failDbUpdate: boolean;
   failDbInsert: boolean;
+  productModelUrl: string | null;
 }
 
 const state: MockState = {
@@ -134,6 +135,7 @@ const state: MockState = {
   r2DeletedKeys: [],
   failDbUpdate: false,
   failDbInsert: false,
+  productModelUrl: null,
 };
 
 function resetState() {
@@ -147,6 +149,7 @@ function resetState() {
   state.r2DeletedKeys = [];
   state.failDbUpdate = false;
   state.failDbInsert = false;
+  state.productModelUrl = null;
 }
 
 function installRouteMocks() {
@@ -247,6 +250,24 @@ function installRouteMocks() {
                 state.audits.push(row);
                 return { error: null };
               },
+            };
+          }
+          if (table === "products") {
+            return {
+              select: () => ({
+                eq: (_col: string, id: string) => ({
+                  maybeSingle: async () =>
+                    id === "fr-01"
+                      ? { data: { id: "fr-01", model_url: state.productModelUrl ?? null }, error: null }
+                      : { data: null, error: null },
+                }),
+              }),
+              update: (patch: Record<string, unknown>) => ({
+                eq: async (_col: string, id: string) => {
+                  if (id === "fr-01") state.productModelUrl = (patch.model_url as string | null) ?? null;
+                  return { error: null };
+                },
+              }),
             };
           }
           if (table === "media_assets") {
@@ -500,4 +521,99 @@ test("Confirm rejects mismatched R2 metadata and handles DB update failure safel
     makeReq("http://localhost:3000/api/admin/media/confirm", "POST", { mediaId: id2 })
   );
   assert.equal(dbFailRes.status >= 400, true);
+});
+
+test("Phase 7H: GLB products/models upload, confirmation, product association, and publish privacy", async () => {
+  resetState();
+  state.role = "admin";
+
+  // 1. Oversized GLB (> 50 MB) is rejected
+  const bigRes = await uploadUrlRoute.POST(
+    makeReq("http://localhost:3000/api/admin/media/upload-url", "POST", {
+      filename: "shoe.glb",
+      mime: "model/gltf-binary",
+      sizeBytes: 51 * 1024 * 1024,
+      scope: "products/models",
+      productId: "fr-01",
+    })
+  );
+  assert.equal(bigRes.status, 400);
+
+  // 2. Valid GLB upload-url under products/models
+  const initRes = await uploadUrlRoute.POST(
+    makeReq("http://localhost:3000/api/admin/media/upload-url", "POST", {
+      filename: "fit-rat-01.glb",
+      mime: "model/gltf-binary",
+      sizeBytes: 204800,
+      scope: "products/models",
+      productId: "fr-01",
+    })
+  );
+  assert.equal(initRes.status, 200);
+  const { mediaId, objectKey } = await initRes.json();
+  assert.match(objectKey, /^whell-products\/products\/fr-01\/models\/fit-rat-01-.*\.glb$/);
+
+  // 3. Pending GLB cannot be published before confirmation
+  const pendingPatch = await deleteRoute.PATCH(
+    makeReq(`http://localhost:3000/api/admin/media/${mediaId}`, "PATCH", {
+      productId: "fr-01",
+      isPublic: true,
+    }),
+    { params: Promise.resolve({ id: mediaId }) }
+  );
+  assert.equal(pendingPatch.status, 409);
+
+  // 4. Confirm GLB -> active, is_public remains false
+  state.r2Head = { ContentLength: 204800, ContentType: "model/gltf-binary" };
+  const confirmRes = await confirmRoute.POST(
+    makeReq("http://localhost:3000/api/admin/media/confirm", "POST", { mediaId })
+  );
+  assert.equal(confirmRes.status, 200);
+  const confirmed = await confirmRes.json();
+  assert.equal(confirmed.asset.status, "active");
+  assert.equal(confirmed.asset.is_public, false);
+  assert.equal(confirmed.asset.publicUrl, null);
+
+  // 5. Publish active GLB to fr-01 -> updates products.model_url and exposes publicUrl
+  const pubRes = await deleteRoute.PATCH(
+    makeReq(`http://localhost:3000/api/admin/media/${mediaId}`, "PATCH", {
+      productId: "fr-01",
+      isPublic: true,
+    }),
+    { params: Promise.resolve({ id: mediaId }) }
+  );
+  assert.equal(pubRes.status, 200);
+  const pubData = await pubRes.json();
+  assert.equal(pubData.asset.is_public, true);
+  assert.equal(pubData.asset.publicUrl, `/api/media/public/${mediaId}`);
+  assert.equal(state.productModelUrl, `/api/media/public/${mediaId}`);
+
+  // 6. Unpublish GLB -> clears products.model_url
+  const unpubRes = await deleteRoute.PATCH(
+    makeReq(`http://localhost:3000/api/admin/media/${mediaId}`, "PATCH", {
+      productId: "fr-01",
+      isPublic: false,
+    }),
+    { params: Promise.resolve({ id: mediaId }) }
+  );
+  assert.equal(unpubRes.status, 200);
+  assert.equal(state.productModelUrl, null);
+
+  // 7. Admin/temporary asset cannot be made public
+  const adminInit = await uploadUrlRoute.POST(
+    makeReq("http://localhost:3000/api/admin/media/upload-url", "POST", {
+      filename: "internal.glb",
+      mime: "model/gltf-binary",
+      sizeBytes: 1024,
+      scope: "admin",
+    })
+  );
+  const { mediaId: adminId } = await adminInit.json();
+  state.r2Head = { ContentLength: 1024, ContentType: "model/gltf-binary" };
+  await confirmRoute.POST(makeReq("http://localhost:3000/api/admin/media/confirm", "POST", { mediaId: adminId }));
+  const privBlock = await deleteRoute.PATCH(
+    makeReq(`http://localhost:3000/api/admin/media/${adminId}`, "PATCH", { isPublic: true }),
+    { params: Promise.resolve({ id: adminId }) }
+  );
+  assert.equal(privBlock.status, 400);
 });

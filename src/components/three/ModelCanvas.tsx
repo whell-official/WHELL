@@ -1,6 +1,8 @@
 "use client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bounds, ContactShadows, OrbitControls, useGLTF } from "@react-three/drei";
+
+useGLTF.setDecoderPath("/draco/");
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Product } from "@/types/product";

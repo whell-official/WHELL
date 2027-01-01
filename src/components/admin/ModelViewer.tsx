@@ -2,6 +2,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Grid, OrbitControls, useGLTF } from '@react-three/drei';
+
+useGLTF.setDecoderPath('/draco/');
 import * as THREE from 'three';
 import { Box, Grid2X2, Maximize2, RotateCcw } from 'lucide-react';
 import { Button, Tip } from '@/components/admin/ui';

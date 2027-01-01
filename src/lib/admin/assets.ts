@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { MeshInfo } from '@/types/admin';
 
@@ -56,9 +57,12 @@ export async function validateModelFile(file: File): Promise<ValidationResult> {
   if (errors.length) return { ok: false, errors, warnings, meshes: [], triangleCount: 0, textureIssues, fileName: file.name, fileSize: file.size };
 
   let meshes: MeshInfo[] = [], triangleCount = 0;
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('/draco/');
   try {
     const buffer = await file.arrayBuffer();
     const loader = new GLTFLoader();
+    loader.setDRACOLoader(draco);
     const gltf = await loader.parseAsync(buffer, '');
     gltf.scene.traverse(obj => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -84,6 +88,8 @@ export async function validateModelFile(file: File): Promise<ValidationResult> {
     if (meshes.length === 1) warnings.push('Single combined mesh detected. An exploded layer view requires separately modelled components.');
   } catch (e) {
     errors.push(`Asset parse failed: ${e instanceof Error ? e.message : 'unknown error'}`);
+  } finally {
+    draco.dispose();
   }
   return { ok: errors.length === 0, errors, warnings, meshes, triangleCount, textureIssues, fileName: file.name, fileSize: file.size };
 }

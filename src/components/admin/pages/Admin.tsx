@@ -6,6 +6,7 @@ import type { AutomationWorkflow, Integration, TeamMember } from '@/types/admin'
 import { downloadText, fmtDateTime, uid } from '@/lib/admin/data';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, StatusBadge, Switch } from '@/components/admin/ui';
 import { SecureMediaImage } from '@/components/admin/SecureMediaImage';
+import { associateMediaWithProduct, uploadMediaToR2 } from '@/lib/storage/admin-upload';
 
 export function Team() {
   const { db, mutate } = useAppStore();
@@ -106,7 +107,15 @@ interface RemoteMediaRow {
   category: string;
   status: 'pending' | 'active' | 'deleted';
   is_public: boolean;
+  product_id?: string | null;
   created_at: string;
+}
+
+interface RemoteProductOption {
+  id: string;
+  name: string;
+  slug: string;
+  model_url?: string | null;
 }
 
 const CLIENT_ALLOWED_MIMES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif', 'model/gltf-binary']);
@@ -116,6 +125,10 @@ export function MediaLibrary() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('ALL');
   const [scope, setScope] = useState('admin');
+  const [productsList, setProductsList] = useState<RemoteProductOption[]>([]);
+  const [targetProductId, setTargetProductId] = useState('');
+  const [assocProductId, setAssocProductId] = useState('');
+  const [associating, setAssociating] = useState(false);
   const [items, setItems] = useState<RemoteMediaRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -152,6 +165,29 @@ export function MediaLibrary() {
     void loadMedia();
   }, [loadMedia]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/products', { cache: 'no-store' });
+        const data = await res.json().catch(() => null);
+        if (!cancelled && res.ok && data?.ok && Array.isArray(data.items) && data.items.length) {
+          setProductsList(data.items);
+          setTargetProductId((prev) => prev || data.items[0].id);
+          return;
+        }
+      } catch {
+        // Fallback to local store products below.
+      }
+      if (!cancelled && db.products.length) {
+        const fallback = db.products.map((p) => ({ id: p.id, name: p.name, slug: p.slug, model_url: null }));
+        setProductsList(fallback);
+        setTargetProductId((prev) => prev || fallback[0].id);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [db.products]);
+
   const usage = (m: RemoteMediaRow) =>
     db.products.filter(
       (p) =>
@@ -176,48 +212,24 @@ export function MediaLibrary() {
         continue;
       }
 
+      if (scope.startsWith('products/') && !targetProductId) {
+        setUploadStatus({ kind: 'error', text: 'Select a target product before uploading product media.' });
+        continue;
+      }
+
       setUploading((u) => u + 1);
       try {
-        const initRes = await fetch('/api/admin/media/upload-url', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            filename: file.name,
-            mime,
-            sizeBytes: file.size,
-            scope,
-          }),
+        const res = await uploadMediaToR2({
+          file,
+          mime,
+          scope,
+          productId: scope.startsWith('products/') ? targetProductId : undefined,
         });
-        const initData = await initRes.json();
-        if (!initRes.ok || !initData.ok) {
-          setUploadStatus({ kind: 'error', text: initData.error || `Upload authorization failed for ${file.name}.` });
+        if (!res.ok) {
+          setUploadStatus({ kind: 'error', text: res.error });
           continue;
         }
-
-        const putRes = await fetch(initData.uploadUrl, {
-          method: 'PUT',
-          headers: initData.requiredHeaders || { 'Content-Type': mime },
-          body: file,
-        });
-        if (!putRes.ok) {
-          setUploadStatus({ kind: 'error', text: `Direct upload to R2 failed for ${file.name} (${putRes.status}).` });
-          continue;
-        }
-
-        const confirmRes = await fetch('/api/admin/media/confirm', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mediaId: initData.mediaId }),
-        });
-        const confirmData = await confirmRes.json();
-        if (!confirmRes.ok || !confirmData.ok) {
-          setUploadStatus({ kind: 'error', text: confirmData.error || `Upload confirmation failed for ${file.name}.` });
-          continue;
-        }
-
         uploadedCount += 1;
-      } catch {
-        setUploadStatus({ kind: 'error', text: `Network error uploading ${file.name}.` });
       } finally {
         setUploading((u) => u - 1);
       }
@@ -254,15 +266,32 @@ export function MediaLibrary() {
   };
 
   const categories = [...new Set(items.map((m) => m.category))];
+  const handleAssociate = async (isPublic: boolean) => {
+    if (!preview || associating) return;
+    setAssociating(true);
+    const res = await associateMediaWithProduct({
+      mediaId: preview.id,
+      productId: assocProductId || preview.product_id || null,
+      isPublic,
+    });
+    setAssociating(false);
+    if (!res.ok) {
+      setUploadStatus({ kind: 'error', text: res.error });
+      return;
+    }
+    setPreview(res.asset as RemoteMediaRow);
+    setItems((prev) => prev.map((x) => (x.id === res.asset.id ? (res.asset as RemoteMediaRow) : x)));
+    setUploadStatus({ kind: 'success', text: isPublic ? `Published "${res.asset.name}" for storefront delivery.` : `Updated "${res.asset.name}" to private.` });
+  };
 
-  return <div className="animate-in"><PageHeader eyebrow="Creative studio / assets" title="Media library" description="Secure Cloudflare R2 object storage with presigned uploads and server-verified metadata." actions={<div className="flex items-center gap-2"><Select value={scope} onValueChange={setScope} options={[{ value: 'admin', label: 'Scope: Admin' }, { value: 'branding', label: 'Scope: Branding' }, { value: 'collections', label: 'Scope: Collections' }, { value: 'temporary', label: 'Scope: Temporary' }]} className="w-[170px]" /><Button variant="primary" onClick={() => fileRef.current?.click()} disabled={uploading > 0}><UploadCloud size={14} /> {uploading ? `${uploading} uploading…` : 'Upload assets'}</Button></div>} />
+  return <div className="animate-in"><PageHeader eyebrow="Creative studio / assets" title="Media library" description="Secure Cloudflare R2 object storage with presigned uploads and server-verified metadata." actions={<div className="flex flex-wrap items-center gap-2"><Select value={scope} onValueChange={setScope} options={[{ value: 'admin', label: 'Scope: Admin' }, { value: 'products/models', label: 'Scope: Product 3D' }, { value: 'branding', label: 'Scope: Branding' }, { value: 'collections', label: 'Scope: Collections' }, { value: 'temporary', label: 'Scope: Temporary' }]} className="w-[175px]" />{scope.startsWith('products/') && productsList.length > 0 && <Select value={targetProductId} onValueChange={setTargetProductId} options={productsList.map(p => ({ value: p.id, label: p.name }))} className="w-[180px]" />}<Button variant="primary" onClick={() => fileRef.current?.click()} disabled={uploading > 0}><UploadCloud size={14} /> {uploading ? `${uploading} uploading…` : 'Upload assets'}</Button></div>} />
     <input ref={fileRef} type="file" multiple accept="image/webp,image/png,image/jpeg,image/avif,.glb,model/gltf-binary" className="hidden" onChange={e => e.target.files && uploadFiles(e.target.files)} />
     {uploadStatus && <div role="status" className={`mb-4 rounded-lg border px-4 py-3 text-xs ${uploadStatus.kind === 'error' ? 'border-[rgba(239,68,68,.35)] bg-[rgba(239,68,68,.08)] text-[#EF4444]' : 'border-[rgba(34,197,94,.35)] bg-[rgba(34,197,94,.08)] text-[#22C55E]'}`}>{uploadStatus.text}</div>}
     <div className="mb-5 grid gap-3 sm:grid-cols-4">{[{ l: 'Assets', v: total }, { l: 'Images', v: items.filter(m => m.kind === 'image').length }, { l: '3D models', v: items.filter(m => m.kind === 'glb').length }, { l: 'Categories', v: categories.length }].map(k => <Card key={k.l} className="p-4"><p className="font-mono text-[10px] uppercase tracking-wider text-[var(--faint)]">{k.l}</p><p className="mt-1 font-display text-xl">{k.v}</p></Card>)}</div>
     <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-dashed border-[var(--border)] p-8 text-center" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (e.dataTransfer.files) uploadFiles(e.dataTransfer.files); }}><div className="w-full"><UploadCloud size={22} className="mx-auto text-[var(--accent)]" /><p className="mt-2 text-xs">Drag and drop WebP, PNG, JPEG, AVIF, or GLB files here</p><p className="text-[10px] text-[var(--faint)]">Direct browser-to-R2 presigned upload · private by default until published</p></div></div>
     <Card className="overflow-hidden"><div className="flex flex-wrap gap-2 border-b border-[var(--border)] p-4"><SearchInput value={search} onChange={setSearch} placeholder="Search assets…" className="w-full sm:w-56" /><Select value={type} onValueChange={setType} options={[{ value: 'ALL', label: 'All types' }, { value: 'IMAGE', label: 'Images' }, { value: 'GLB', label: '3D Models' }]} className="w-[150px]" /><Button size="sm" variant="ghost" onClick={() => void loadMedia()} disabled={loading}><RotateCcw size={13} /> Refresh</Button></div>
-      <div className="grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">{items.map(m => <button key={m.id} onClick={() => setPreview(m)} className="group rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2 text-left transition hover:border-[var(--border-strong)]"><div className="flex h-24 items-center justify-center overflow-hidden rounded bg-[var(--bg-secondary)]">{m.kind === 'image' ? <SecureMediaImage previewUrl={m.previewUrl} publicUrl={m.publicUrl} name={m.name} className="h-full w-full object-cover" /> : <FileBox size={26} className="text-[var(--muted)]" />}</div><p className="mt-2 truncate text-[11px] font-medium">{m.name}</p><p className="font-mono text-[9px] text-[var(--faint)]">{(m.size_bytes / 1024).toFixed(0)} KB · {m.kind.toUpperCase()}</p><div className="mt-1 flex gap-1"><Badge tone={m.status === 'active' ? 'success' : 'warning'}>{m.status}</Badge>{!m.is_public && <Badge tone="neutral">Private</Badge>}{usage(m) > 0 && <Badge tone="info">Used ×{usage(m)}</Badge>}</div></button>)}</div>{!loading && !items.length && <EmptyState title="No assets found" description="Upload images or GLB models to Cloudflare R2." />}</Card>
-    <Modal open={!!preview} onOpenChange={v => !v && setPreview(null)} title={preview?.name || ''} description={preview?.category} width="max-w-2xl" footer={<><Button variant="danger" onClick={() => { if (preview) setDeleteTarget(preview); setPreview(null); }}><Trash2 size={13} /> Delete</Button><Button onClick={() => setPreview(null)}>Close</Button></>}>{preview && <div><div className="flex h-64 items-center justify-center rounded-lg bg-[var(--bg-secondary)]">{preview.kind === 'image' ? <SecureMediaImage previewUrl={preview.previewUrl} publicUrl={preview.publicUrl} name={preview.name} className="h-full object-contain" /> : <FileBox size={48} className="text-[var(--muted)]" />}</div><div className="mt-4 grid grid-cols-2 gap-3 text-xs">{[{ l: 'Type', v: preview.mime }, { l: 'Size', v: `${(preview.size_bytes / 1024).toFixed(1)} KB` }, { l: 'Status', v: preview.status }, { l: 'Visibility', v: preview.is_public ? 'Public' : 'Private' }, { l: 'Created', v: fmtDateTime(preview.created_at) }, { l: 'Usage', v: `${usage(preview)} product(s)` }, ...(preview.publicUrl ? [{ l: 'Public delivery', v: preview.publicUrl }] : [])].map(x => <div key={x.l} className="rounded-lg border border-[var(--border)] p-3"><p className="text-[10px] text-[var(--faint)]">{x.l}</p><p className="mt-1 truncate font-mono text-[11px]">{x.v}</p></div>)}</div></div>}</Modal>
+      <div className="grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">{items.map(m => <button key={m.id} onClick={() => { setPreview(m); setAssocProductId(m.product_id || targetProductId || productsList[0]?.id || ''); }} className="group rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2 text-left transition hover:border-[var(--border-strong)]"><div className="flex h-24 items-center justify-center overflow-hidden rounded bg-[var(--bg-secondary)]">{m.kind === 'image' ? <SecureMediaImage previewUrl={m.previewUrl} publicUrl={m.publicUrl} name={m.name} className="h-full w-full object-cover" /> : <FileBox size={26} className="text-[var(--muted)]" />}</div><p className="mt-2 truncate text-[11px] font-medium">{m.name}</p><p className="font-mono text-[9px] text-[var(--faint)]">{(m.size_bytes / 1024).toFixed(0)} KB · {m.kind.toUpperCase()}</p><div className="mt-1 flex gap-1"><Badge tone={m.status === 'active' ? 'success' : 'warning'}>{m.status}</Badge>{!m.is_public && <Badge tone="neutral">Private</Badge>}{usage(m) > 0 && <Badge tone="info">Used ×{usage(m)}</Badge>}</div></button>)}</div>{!loading && !items.length && <EmptyState title="No assets found" description="Upload images or GLB models to Cloudflare R2." />}</Card>
+    <Modal open={!!preview} onOpenChange={v => !v && setPreview(null)} title={preview?.name || ''} description={preview?.category} width="max-w-2xl" footer={<><Button variant="danger" onClick={() => { if (preview) setDeleteTarget(preview); setPreview(null); }}><Trash2 size={13} /> Delete</Button><Button onClick={() => setPreview(null)}>Close</Button></>}>{preview && <div><div className="flex h-64 items-center justify-center rounded-lg bg-[var(--bg-secondary)]">{preview.kind === 'image' ? <SecureMediaImage previewUrl={preview.previewUrl} publicUrl={preview.publicUrl} name={preview.name} className="h-full object-contain" /> : <FileBox size={48} className="text-[var(--muted)]" />}</div><div className="mt-4 grid grid-cols-2 gap-3 text-xs">{[{ l: 'Type', v: preview.mime }, { l: 'Size', v: `${(preview.size_bytes / 1024).toFixed(1)} KB` }, { l: 'Status', v: preview.status }, { l: 'Visibility', v: preview.is_public ? 'Public' : 'Private' }, { l: 'Created', v: fmtDateTime(preview.created_at) }, { l: 'Usage', v: `${usage(preview)} product(s)` }, ...(preview.publicUrl ? [{ l: 'Public delivery', v: preview.publicUrl }] : [])].map(x => <div key={x.l} className="rounded-lg border border-[var(--border)] p-3"><p className="text-[10px] text-[var(--faint)]">{x.l}</p><p className="mt-1 truncate font-mono text-[11px]">{x.v}</p></div>)}</div>{preview.status === 'active' && preview.category !== 'admin' && preview.category !== 'temporary' && productsList.length > 0 && <div className="mt-4 flex flex-wrap items-end gap-2 rounded-lg border border-[var(--border)] p-3"><div className="min-w-[180px] flex-1"><Field label="Associate with product"><Select value={assocProductId} onValueChange={setAssocProductId} options={productsList.map(p => ({ value: p.id, label: p.name }))} /></Field></div><Button size="sm" variant="primary" disabled={associating} onClick={() => void handleAssociate(true)}>Publish to product</Button>{preview.is_public && <Button size="sm" variant="ghost" disabled={associating} onClick={() => void handleAssociate(false)}>Make private</Button>}</div>}</div>}</Modal>
     <ConfirmDialog open={!!deleteTarget} onOpenChange={v => !v && setDeleteTarget(null)} title="Delete asset?" description={deleteTarget && usage(deleteTarget) > 0 ? `This asset is used by ${usage(deleteTarget)} product(s). Deleting it from R2 may break storefront rendering.` : 'This will permanently delete the object from Cloudflare R2.'} confirmLabel={deleting ? 'Deleting…' : 'Delete asset'} danger onConfirm={() => void confirmDelete()} />
   </div>;
 }
