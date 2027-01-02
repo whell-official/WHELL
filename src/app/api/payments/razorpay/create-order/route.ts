@@ -147,6 +147,11 @@ export async function POST(req: NextRequest) {
   });
 
   if (insertErr) {
+    console.error(
+      "[razorpay/create-order] payment_attempts insert failed:",
+      (insertErr as { code?: string }).code ?? "unknown",
+      (insertErr as { message?: string }).message ?? "unknown error"
+    );
     return NextResponse.json(
       { ok: false, error: "Payment order created, but local persistence failed. Please retry." },
       { status: 500 }
