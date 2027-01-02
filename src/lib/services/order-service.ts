@@ -37,6 +37,12 @@ function mapOrderRow(
     subtotal: Number(row.subtotal ?? 0),
     status: (row.status as OrderRecord["status"]) ?? "placed",
     paymentStatus: (row.payment_status as OrderRecord["paymentStatus"]) ?? "demo",
+    paymentMode:
+      row.payment_mode === "razorpay_test" || row.payment_mode === "live" || row.payment_mode === "demo"
+        ? row.payment_mode
+        : Boolean(row.is_demo)
+          ? "demo"
+          : "razorpay_test",
     isDemo: Boolean(row.is_demo),
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
@@ -125,6 +131,7 @@ export async function placeOrderViaRpc(
   const supabase = await resolveSupabase(ctx);
   if (!supabase) throw new Error("Order service requires Supabase.");
 
+  const isDemo = params.isDemo ?? true;
   const { data, error } = await supabase.rpc("place_order", {
     p_order_number: params.orderNumber,
     p_customer_name: params.customerName,
@@ -133,7 +140,8 @@ export async function placeOrderViaRpc(
     p_shipping_address: params.shippingAddress,
     p_items: params.items,
     p_idempotency_key: params.idempotencyKey,
-    p_is_demo: params.isDemo ?? true,
+    p_is_demo: isDemo,
+    p_payment_mode: isDemo ? "demo" : "razorpay_test",
   });
 
   if (error) {

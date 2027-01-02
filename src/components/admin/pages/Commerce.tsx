@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from '@/components/admin/router';
 import { Plus, MoreHorizontal, AlertTriangle, Download, Truck, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { useAppStore, can } from '@/stores/admin-store';
@@ -51,6 +51,27 @@ export function Orders() {
   const [openId, setOpenId] = useState(params.get('open') || '');
   const [note, setNote] = useState('');
   const [confirm, setConfirm] = useState<{ title: string; body: string; run: () => void } | null>(null);
+  const [testAttempts, setTestAttempts] = useState<Array<{
+    id: string;
+    order_id: string;
+    razorpay_order_id: string;
+    razorpay_payment_id?: string | null;
+    amount_paise: number;
+    status: string;
+    mode: string;
+    verified_at?: string | null;
+    created_at: string;
+  }>>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/payments/razorpay/attempts', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (!cancelled && d?.ok && Array.isArray(d.items)) setTestAttempts(d.items);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const order = db.orders.find(o => o.id === openId);
   const filtered = db.orders.filter(o => (!search || `${o.number} ${o.customerName} ${o.email}`.toLowerCase().includes(search.toLowerCase())) && (status === 'ALL' || o.fulfillmentStatus === status));
   const exportOrders = () => downloadText('whell-orders.csv', [['Order', 'Customer', 'Date', 'Total', 'Payment', 'Fulfillment'], ...filtered.map(o => [o.number, o.customerName, o.createdAt, String(o.total), o.paymentStatus, o.fulfillmentStatus])].map(r => r.join(',')).join('\n'));
@@ -68,6 +89,21 @@ export function Orders() {
         </div></div>}
     </Modal>
     <ConfirmDialog open={!!confirm} onOpenChange={v => !v && setConfirm(null)} title={confirm?.title || ''} description={confirm?.body || ''} confirmLabel="Confirm" danger={confirm?.title !== 'Invalid transition'} onConfirm={() => confirm?.run()} />
+    <Card className="mt-5 overflow-hidden">
+      <CardHeader title="Razorpay test transactions" subtitle="TEST MODE ONLY — excluded from live settlement totals and GMV" action={<Badge tone="warning">TEST</Badge>} />
+      <DataTable
+        headers={['Mode', 'Razorpay Order ID', 'Payment ID', 'Amount (INR)', 'Status', 'Timestamp']}
+        rows={testAttempts.map(a => [
+          <Badge key="m" tone="warning">TEST</Badge>,
+          <span key="ro" className="font-mono text-[11px]">{a.razorpay_order_id}</span>,
+          <span key="rp" className="font-mono text-[11px]">{a.razorpay_payment_id || '—'}</span>,
+          <span key="amt" className="font-mono">{inr(Math.round(a.amount_paise / 100))}</span>,
+          <StatusBadge key="st" value={a.status.toUpperCase()} />,
+          fmtDateTime(a.verified_at || a.created_at),
+        ])}
+        empty="No Razorpay test-mode payment attempts recorded yet."
+      />
+    </Card>
   </div>;
 }
 

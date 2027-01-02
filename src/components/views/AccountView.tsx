@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/stores/cart-store";
@@ -8,12 +9,41 @@ import { formatINR } from "@/lib/products";
 import { AuthForm } from "@/components/account/AuthForm";
 import { Icon } from "@/components/shared/Icon";
 
+interface PaymentAttemptRow {
+  id: string;
+  order_id: string;
+  razorpay_order_id: string;
+  razorpay_payment_id?: string | null;
+  amount_paise: number;
+  status: string;
+  mode: string;
+  verified_at?: string | null;
+  created_at: string;
+}
+
 export function AccountView() {
   const router = useRouter();
   const { user, checked, logout } = useAuth();
   const orders = useStore((s) => s.orders);
   const cartCount = useStore((s) => s.items.reduce((n, i) => n + i.qty, 0));
   const wishCount = useStore((s) => s.wishlist.length);
+  const [attempts, setAttempts] = useState<PaymentAttemptRow[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetch("/api/payments/razorpay/attempts", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d?.ok && Array.isArray(d.items)) {
+          setAttempts(d.items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   if (!checked) {
     return (
@@ -148,6 +178,32 @@ export function AccountView() {
       </div>
 
       {ordersSection}
+      {user && attempts.length > 0 && (
+        <section className="mt-6 rounded-lg border border-black/10 bg-white p-6">
+          <div className="flex items-center justify-between border-b border-black/10 pb-3">
+            <h2 className="display text-2xl">Test payment history</h2>
+            <span className="rounded bg-lime px-2 py-0.5 text-xs font-bold uppercase text-carbon">TEST MODE</span>
+          </div>
+          <ul className="divide-y divide-black/10">
+            {attempts.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div>
+                  <p className="font-mono text-xs font-semibold">{a.razorpay_payment_id || a.razorpay_order_id}</p>
+                  <p className="text-xs text-graphite">
+                    {new Date(a.verified_at || a.created_at).toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-full bg-concrete px-2.5 py-0.5 text-xs font-semibold uppercase">
+                    {a.status}
+                  </span>
+                  <span className="font-bold">{formatINR(Math.round(a.amount_paise / 100))}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

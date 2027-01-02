@@ -12,6 +12,7 @@
   },
   "include": [
     "src/lib/storage/**/*.ts",
+    "src/lib/payments/**/*.ts",
     "src/lib/services/**/*.ts",
     "src/lib/products/**/*.ts",
     "src/lib/auth/admin-api.ts",
@@ -19,6 +20,7 @@
     "src/lib/supabase/roles.ts",
     "src/lib/supabase/env.ts",
     "src/lib/supabase/server.ts",
+    "src/lib/supabase/service.ts",
     "src/lib/errors/app-error.ts",
     "src/lib/validation/**/*.ts",
     "src/data/**/*.ts",
@@ -26,6 +28,9 @@
     "src/app/api/admin/media/**/*.ts",
     "src/app/api/auth/[action]/route.ts",
     "src/app/api/media/public/**/*.ts",
+    "src/app/api/payments/**/*.ts",
+    "src/app/api/internal/payments/**/*.ts",
+    "src/app/api/webhooks/razorpay/route.ts",
     "src/app/auth/callback/route.ts",
     "tests/**/*.ts"
   ],

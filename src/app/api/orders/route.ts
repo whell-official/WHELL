@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loadCatalogFresh } from "@/lib/catalog/server";
 import { CACHE_TAGS, revalidatePublicCatalog } from "@/lib/cache/public-cache";
+import { isRazorpayTestConfigured } from "@/lib/payments/razorpay";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { normalizeError } from "@/lib/errors/app-error";
@@ -104,6 +105,11 @@ export async function POST(req: NextRequest) {
       ? body.idempotencyKey
       : orderNumber;
 
+  const useRazorpayTest = body?.paymentMode === "razorpay_test";
+  if (useRazorpayTest && !isRazorpayTestConfigured()) {
+    return bad("Razorpay test mode is not configured on the server.", 503);
+  }
+
   const { data: rpcData, error: rpcError } = await supabase.rpc("place_order", {
     p_order_number: orderNumber,
     p_customer_name: customer.name,
@@ -117,7 +123,8 @@ export async function POST(req: NextRequest) {
     },
     p_items: items,
     p_idempotency_key: idempotencyKey,
-    p_is_demo: true,
+    p_is_demo: !useRazorpayTest,
+    p_payment_mode: useRazorpayTest ? "razorpay_test" : "demo",
   });
 
   if (rpcError) {

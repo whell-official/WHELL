@@ -126,6 +126,7 @@ export interface OrderRecord {
   subtotal: number;
   status: "placed" | "packed" | "shipped" | "delivered" | "cancelled";
   paymentStatus: "demo" | "pending" | "paid" | "failed" | "refunded";
+  paymentMode?: "demo" | "razorpay_test" | "live";
   isDemo: boolean;
   createdAt: string;
   updatedAt: string;
