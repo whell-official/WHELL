@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/stores/auth-store";
 import { useStore } from "@/stores/cart-store";
+import { isAdminRole } from "@/lib/supabase/roles";
 import { getSite } from "@/lib/products";
 import { Icon } from "@/components/shared/Icon";
 
@@ -62,6 +63,11 @@ export function SiteHeader() {
               Login
             </Link>
           )}
+          {isAdminRole(user?.role) && (
+            <Link href="/admin" className="display mr-1 hidden rounded bg-lime px-3 py-1 text-sm text-carbon hover:brightness-95 sm:inline-flex">
+              Admin
+            </Link>
+          )}
           <Link href={user ? "/account" : "/login"} className={iconBtn} aria-label={user ? `Account, signed in as ${user.name}` : "Sign in or create account"}>
             <Icon name="user" />{user && <span className="absolute right-1 top-2 h-2.5 w-2.5 rounded-full bg-lime" />}
           </Link>
@@ -76,7 +82,12 @@ export function SiteHeader() {
       {open && (
         <nav id="mobile-menu" aria-label="Mobile" className="wrap flex flex-col gap-1 border-t border-white/15 py-4 md:hidden">
           <ProductSearch onDone={() => setOpen(false)} />
-          {[...links, { href: "/support", label: "Support" }, { href: user ? "/account" : "/login", label: user ? "My account" : "Login / Sign up" }].map((l) => (
+          {[
+            ...links,
+            { href: "/support", label: "Support" },
+            { href: user ? "/account" : "/login", label: user ? "My account" : "Login / Sign up" },
+            ...(isAdminRole(user?.role) ? [{ href: "/admin", label: "Admin" }] : []),
+          ].map((l) => (
             <Link key={l.href} href={l.href} className="display py-2 text-2xl" onClick={() => setOpen(false)}>{l.label}</Link>
           ))}
         </nav>

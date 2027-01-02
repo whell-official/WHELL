@@ -16,7 +16,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     Promise.resolve(useStore.persist.rehydrate()).then(() => useStore.setState({ ready: true }));
   }, []);
-  if (path === "/account" && isAdminRole(user?.role)) return <AuthProvider>{children}</AuthProvider>;
+  if (path === "/admin" && isAdminRole(user?.role)) return <AuthProvider>{children}</AuthProvider>;
   return (
     <AuthProvider>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-lime focus:p-3"

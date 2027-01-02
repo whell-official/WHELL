@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Product } from "@/types/product";
 import { asset } from "@/lib/asset";
@@ -53,12 +54,18 @@ export function Viewer3D({ product, variant, explode = false, highlight = null, 
 
   return (
     <div ref={box} className="relative h-full w-full overflow-hidden" onPointerMove={move} onPointerLeave={() => setTilt({ x: 0, y: 0 })}>
-      <img src={asset(product.posterUrl)} alt={`${product.name} sneaker, ${product.colors[0]?.name}`}
-        className="absolute inset-0 h-full w-full object-contain px-[4%] pb-14 pt-6 drop-shadow-[0_28px_18px_rgb(0_0_0/.45)] transition-[transform,opacity] duration-200"
+      <Image
+        src={asset(product.posterUrl)}
+        alt={`${product.name} sneaker, ${product.colors[0]?.name}`}
+        fill
+        priority
+        sizes="(max-width: 767px) 92vw, 55vw"
+        className="object-contain px-[4%] pb-14 pt-6 drop-shadow-[0_28px_18px_rgb(0_0_0/.45)] transition-[transform,opacity] duration-200"
         style={{
           opacity: hasModel && ready ? 0 : 1,
           transform: `perspective(900px) rotateY(${tilt.x * 10}deg) rotateX(${-tilt.y * 7}deg) scale(${zoom})`,
-        }} />
+        }}
+      />
       {hasModel && load && (
         <Boundary onError={() => setFailed(true)}>
           <Suspense fallback={null}>

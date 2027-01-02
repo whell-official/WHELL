@@ -15,7 +15,7 @@ export function isAdminRole(role: AppRole | null | undefined): boolean {
 
 export function getRoleDestination(role: AppRole | null | undefined): string | null {
   if (!role || !VALID_ROLES.has(role)) return null;
-  return "/account";
+  return isAdminRole(role) ? "/admin" : "/";
 }
 
 export function safeRedirectPath(raw: string | null | undefined): string | null {

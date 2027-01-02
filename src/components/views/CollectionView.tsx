@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import type { Collection, Product } from "@/types/product";
 import { getProducts } from "@/lib/products";
 import { asset } from "@/lib/asset";
@@ -29,7 +30,15 @@ export function CollectionView({
             <p className="mt-3 max-w-md">{collection.description}</p>
           </div>
           {collection.image && (
-            <img src={asset(collection.image)} alt={`${collection.name} collection`} className="w-full rounded" />
+            <Image
+              src={asset(collection.image)}
+              alt={`${collection.name} collection`}
+              width={640}
+              height={420}
+              priority
+              sizes="(max-width: 767px) 94vw, 48vw"
+              className="w-full rounded object-cover"
+            />
           )}
         </div>
       </section>

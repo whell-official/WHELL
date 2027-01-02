@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/types/product";
 import { asset } from "@/lib/asset";
@@ -12,7 +13,7 @@ export function ColourSwatchPicker({ current, options }: { current: Product; opt
           <li key={p.id}>
             <Link href={`/products/${p.slug}`} aria-label={`${p.name}: ${p.colors[0]?.name}`} aria-current={p.id === current.id ? "true" : undefined}
               className="grid h-12 w-12 place-items-center overflow-hidden rounded-full border-2 border-black/15 bg-concrete aria-[current=true]:border-[var(--product-accent)] aria-[current=true]:ring-2 aria-[current=true]:ring-[var(--product-accent)]">
-              <img src={asset(p.posterUrl)} alt="" className="w-[130%] max-w-none" />
+              <Image src={asset(p.posterUrl)} alt="" width={56} height={56} sizes="56px" className="w-[130%] max-w-none" />
             </Link>
           </li>
         ))}

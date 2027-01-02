@@ -3,7 +3,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { useAuth } from "@/stores/auth-store";
-import { useAppStore } from "@/stores/admin-store";
 
 /**
  * Centralized session provider: keeps a single auth state listener
@@ -33,7 +32,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (typeof window !== "undefined") {
           window.localStorage.removeItem("whell-session");
         }
-        useAppStore.setState({ session: null });
         useAuth.setState({ user: null, checked: true });
         return;
       }

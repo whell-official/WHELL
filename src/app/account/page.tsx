@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountView } from "@/components/views/AccountView";
-import { AdminApp } from "@/components/admin/AdminApp";
-import { AdminSessionSync } from "@/components/admin/AdminSessionSync";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { fetchVerifiedRole, isAdminRole } from "@/lib/supabase/roles";
 
 export const metadata = { title: "Account" };
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ panel?: string }>;
+}) {
   if (!isSupabaseConfigured()) {
     return <AccountView />;
   }
@@ -40,18 +42,9 @@ export default async function Page() {
     );
   }
 
-  if (isAdminRole(verified.role)) {
-    const meta = data.user.user_metadata ?? {};
-    const email = data.user.email ?? "";
-    const name =
-      typeof meta.name === "string" && meta.name.trim() ? meta.name : email.split("@")[0];
-    return (
-      <div className="whell-admin">
-        <AdminSessionSync user={{ name, email, role: verified.role }}>
-          <AdminApp />
-        </AdminSessionSync>
-      </div>
-    );
+  const { panel } = await searchParams;
+  if (panel && isAdminRole(verified.role)) {
+    redirect(`/admin?panel=${encodeURIComponent(panel)}`);
   }
 
   return <AccountView />;

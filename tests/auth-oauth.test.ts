@@ -26,7 +26,8 @@ test("resolveLoginRedirect preserves role hierarchy and blocks privilege escalat
   assert.equal(isAdminRole("admin"), true);
   assert.equal(isAdminRole("super_admin"), true);
 
-  assert.equal(resolveLoginRedirect("customer", "//evil.com"), "/account");
+  assert.equal(resolveLoginRedirect("customer", "//evil.com"), "/");
+  assert.equal(resolveLoginRedirect("admin", "//evil.com"), "/admin");
   assert.equal(resolveLoginRedirect("admin", "/account"), "/account");
   assert.equal(resolveLoginRedirect(null, "/account"), null);
 });
@@ -168,11 +169,11 @@ test("Google OAuth initiation constructs safe callback URL", async () => {
     "http://localhost:3000/auth/callback?next=%2Faccount"
   );
 
-  // Unsafe next parameter falls back to /account
+  // Unsafe next parameter is omitted so /auth/callback routes by verified role
   await authApi.signInWithGoogle("//evil.com");
   assert.equal(
     cbState.oauthCalls[1].options?.redirectTo,
-    "http://localhost:3000/auth/callback?next=%2Faccount"
+    "http://localhost:3000/auth/callback"
   );
 });
 
@@ -192,11 +193,17 @@ test("/auth/callback handles success, cancellation, errors, missing code, unsafe
   );
   assert.equal(adminRes.headers.get("location"), "http://localhost:3000/account");
 
-  // 3. Unsafe ?next=//evil.com falls back to /account
+  // 3. Unsafe ?next=//evil.com falls back to role default (/admin for admin, / for customer)
   const unsafeNextRes = await callbackRoute.GET(
     new NextRequest("http://localhost:3000/auth/callback?code=valid-code&next=//evil.com")
   );
-  assert.equal(unsafeNextRes.headers.get("location"), "http://localhost:3000/account");
+  assert.equal(unsafeNextRes.headers.get("location"), "http://localhost:3000/admin");
+
+  cbState.role = "customer";
+  const customerHomeRes = await callbackRoute.GET(
+    new NextRequest("http://localhost:3000/auth/callback?code=valid-code")
+  );
+  assert.equal(customerHomeRes.headers.get("location"), "http://localhost:3000/");
 
   // 4. OAuth cancellation (access_denied)
   const cancelRes = await callbackRoute.GET(
@@ -222,4 +229,25 @@ test("/auth/callback handles success, cancellation, errors, missing code, unsafe
     new NextRequest("http://localhost:3000/auth/callback?code=valid-code")
   );
   assert.equal(noRoleRes.headers.get("location"), "http://localhost:3000/login?error=no_role");
+});
+
+test("Phase 8A: legacy /api/auth/[action] rejects all requests with 410 and no local JSON auth remains", async () => {
+  const fs = await import("node:fs");
+  const legacyRoute = require("@/app/api/auth/[action]/route");
+
+  const getRes = await legacyRoute.GET();
+  assert.equal(getRes.status, 410);
+  assert.equal(getRes.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await getRes.json(), {
+    ok: false,
+    user: null,
+    error: "Legacy authentication has been removed. Use Supabase Auth.",
+  });
+
+  const postRes = await legacyRoute.POST();
+  assert.equal(postRes.status, 410);
+  assert.equal(postRes.headers.get("cache-control"), "no-store");
+  assert.equal((await postRes.json()).user, null);
+
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/lib/auth/server.ts")), false);
 });

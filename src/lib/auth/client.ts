@@ -31,30 +31,9 @@ function mapSupabaseUser(user: User, role: AppRole): PublicUser {
   };
 }
 
-async function call(action: string, body?: unknown): Promise<AuthResult> {
-  try {
-    const res = await fetch(
-      `/api/auth/${action}`,
-      body === undefined
-        ? { cache: "no-store" }
-        : {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          }
-    );
-    return await res.json();
-  } catch {
-    return {
-      user: null,
-      error: "Could not reach the server. Check your connection and try again.",
-    };
-  }
-}
-
 export const authApi = {
   me: async (): Promise<AuthResult> => {
-    if (!isSupabaseConfigured()) return call("me");
+    if (!isSupabaseConfigured()) return { user: null };
     const supabase = createClient();
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) return { user: null };
@@ -63,7 +42,9 @@ export const authApi = {
     return { user: mapSupabaseUser(data.user, verified.role) };
   },
   register: async (v: RegisterValues): Promise<AuthResult> => {
-    if (!isSupabaseConfigured()) return call("register", v);
+    if (!isSupabaseConfigured()) {
+      return { user: null, error: "Registration requires Supabase to be configured." };
+    }
     const supabase = createClient();
     const email = v.email.trim().toLowerCase();
     const { data, error } = await supabase.auth.signUp({
@@ -118,7 +99,9 @@ export const authApi = {
     return { user: mapSupabaseUser(data.user, verified.role) };
   },
   login: async (email: string, password: string): Promise<AuthResult> => {
-    if (!isSupabaseConfigured()) return call("login", { email, password });
+    if (!isSupabaseConfigured()) {
+      return { user: null, error: "Sign in requires Supabase to be configured." };
+    }
     const supabase = createClient();
     const cleanEmail = email.trim().toLowerCase();
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -200,7 +183,7 @@ export const authApi = {
     return { ok: true, message: "Password updated. You can now sign in with your new password." };
   },
   logout: async (): Promise<AuthResult> => {
-    if (!isSupabaseConfigured()) return call("logout", {});
+    if (!isSupabaseConfigured()) return { user: null };
     const supabase = createClient();
     const { error } = await supabase.auth.signOut();
     if (error) return { user: null, error: "Could not sign out. Please try again." };
@@ -211,8 +194,10 @@ export const authApi = {
       return { ok: false, error: "Google sign-in requires Supabase to be configured." };
     }
     const supabase = createClient();
-    const safeNext = safeRedirectPath(nextPath) ?? "/account";
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+    const safeNext = safeRedirectPath(nextPath);
+    const redirectTo = safeNext
+      ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
+      : `${window.location.origin}/auth/callback`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/types/product";
 import { formatINR, getCollection } from "@/lib/products";
@@ -17,7 +18,7 @@ export function WishButton({ product, className = "" }: { product: Product; clas
   );
 }
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
   const imageSrc = product.posterUrl || product.images[0] || "";
   if (!imageSrc) return null;
 
@@ -25,8 +26,15 @@ export function ProductCard({ product }: { product: Product }) {
     <article className="group relative overflow-hidden rounded-lg bg-concrete text-carbon">
       <Link href={`/products/${product.slug}`} className="block">
         <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-b from-[#dfdeda] to-[#cfcec9] p-3">
-          <img src={asset(imageSrc)} alt={`${product.name}, ${product.colors[0]?.name ?? ""}`} loading="lazy"
-            className="max-h-full w-full object-contain drop-shadow-[0_14px_10px_rgb(0_0_0/.25)] transition-transform duration-300 group-hover:scale-105" />
+          <Image
+            src={asset(imageSrc)}
+            alt={`${product.name}, ${product.colors[0]?.name ?? ""}`}
+            width={400}
+            height={300}
+            sizes="(max-width: 767px) 46vw, 24vw"
+            priority={priority}
+            className="max-h-full w-full object-contain drop-shadow-[0_14px_10px_rgb(0_0_0/.25)] transition-transform duration-300 group-hover:scale-105"
+          />
         </div>
         <div className="flex items-end justify-between gap-2 p-3">
           <div>

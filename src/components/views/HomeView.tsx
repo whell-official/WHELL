@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { getCollections, getFeatured, getHomeDemo, getHomepageSections, getNewArrivals } from "@/lib/products";
 import { asset } from "@/lib/asset";
@@ -60,7 +61,14 @@ export function HomeView() {
               </div>
               <div className="relative overflow-hidden [clip-path:polygon(6%_0,100%_0,100%_100%,0_100%)]">
                 {c.image && (
-                  <img src={asset(c.image)} alt={`${c.name} collection`} className="aspect-[7/2] min-h-44 w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                  <Image
+                    src={asset(c.image)}
+                    alt={`${c.name} collection`}
+                    width={960}
+                    height={274}
+                    sizes="(max-width: 767px) 94vw, 66vw"
+                    className="aspect-[7/2] min-h-44 w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
                 )}
                 <span className="absolute bottom-1/2 right-4 grid h-11 w-11 translate-y-1/2 place-items-center rounded-full border border-white bg-black/50 text-white"><Icon name="right" /></span>
               </div>

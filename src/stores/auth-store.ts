@@ -4,7 +4,6 @@ import { authApi, type AuthResult, type MessageResult } from "@/lib/auth/client"
 import type { PublicUser, RegisterValues } from "@/lib/validation/auth";
 import { isAdminRole } from "@/lib/supabase/roles";
 import { useStore } from "./cart-store";
-import { useAppStore } from "./admin-store";
 
 interface AuthState {
   user: PublicUser | null;
@@ -22,9 +21,6 @@ function syncAdminSessionState(user: PublicUser | null) {
   if (!user || !isAdminRole(user.role)) {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("whell-session");
-    }
-    if (useAppStore.getState().session !== null) {
-      useAppStore.setState({ session: null });
     }
   }
 }

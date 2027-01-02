@@ -6,7 +6,7 @@ import {
 } from "next/navigation";
 import { useCallback, useMemo, type ReactNode } from "react";
 
-const BASE = "/account";
+const BASE = "/admin";
 
 function parsePanelAndQuery(to: string): { panel: string; query: URLSearchParams } {
   if (!to || to === "/") return { panel: "/", query: new URLSearchParams() };

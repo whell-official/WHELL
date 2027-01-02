@@ -7,8 +7,8 @@
   --color-concrete: #e6e7e5;
   --color-offwhite: #f8f8f4;
   --color-lime: #e8ff65;
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-body: "Inter Variable", system-ui, sans-serif;
+  --font-display: var(--font-display), "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: var(--font-body), "Inter", system-ui, sans-serif;
 }
 
 html { scroll-behavior: smooth; }

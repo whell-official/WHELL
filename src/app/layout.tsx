@@ -1,17 +1,40 @@
 import type { Metadata } from "next";
-import "@fontsource/barlow-condensed/600.css";
-import "@fontsource/barlow-condensed/700.css";
-import "@fontsource/barlow-condensed/800.css";
-import "@fontsource/barlow-condensed/800-italic.css";
-import "@fontsource/barlow-condensed/900.css";
-import "@fontsource/barlow-condensed/900-italic.css";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/space-grotesk";
-import "@fontsource-variable/archivo";
+import { Archivo, Barlow_Condensed, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { CatalogHydrator } from "@/components/shared/CatalogHydrator";
 import { loadCatalog } from "@/lib/catalog/server";
+
+const barlowCondensed = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["700", "800", "900"],
+  style: ["normal", "italic"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-body",
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-space",
+  preload: false,
+  display: "swap",
+});
+
+const archivo = Archivo({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-archivo",
+  preload: false,
+  display: "swap",
+});
 
 /** Pages are built per request to read the live catalogue. */
 export const dynamic = "force-dynamic";
@@ -23,5 +46,15 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const catalog = await loadCatalog();
-  return <html lang="en-IN"><body><CatalogHydrator catalog={catalog} /><SiteShell>{children}</SiteShell></body></html>;
+  return (
+    <html
+      lang="en-IN"
+      className={`${barlowCondensed.variable} ${inter.variable} ${spaceGrotesk.variable} ${archivo.variable}`}
+    >
+      <body>
+        <CatalogHydrator catalog={catalog} />
+        <SiteShell>{children}</SiteShell>
+      </body>
+    </html>
+  );
 }

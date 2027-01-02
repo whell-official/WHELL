@@ -3,44 +3,70 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/stores/cart-store";
 import { useAuth } from "@/stores/auth-store";
+import { isAdminRole } from "@/lib/supabase/roles";
 import { formatINR } from "@/lib/products";
 import { AuthForm } from "@/components/account/AuthForm";
+import { Icon } from "@/components/shared/Icon";
 
 export function AccountView() {
   const router = useRouter();
   const { user, checked, logout } = useAuth();
   const orders = useStore((s) => s.orders);
-  if (!checked) return <p className="wrap py-10">Loading account…</p>;
-  // signed-in users see their own orders; guests see guest orders only
+  const cartCount = useStore((s) => s.items.reduce((n, i) => n + i.qty, 0));
+  const wishCount = useStore((s) => s.wishlist.length);
+
+  if (!checked) {
+    return (
+      <div className="wrap max-w-4xl py-12">
+        <div className="h-8 w-48 animate-pulse rounded bg-concrete" />
+        <div className="mt-6 h-32 animate-pulse rounded-lg bg-concrete" />
+      </div>
+    );
+  }
+
   const mine = orders.filter((o) => o.owner === user?.email);
 
-  const list = (
-    <section className="mt-8">
-      <h2 className="display text-3xl">{user ? "Your orders" : "Guest orders"}</h2>
+  const ordersSection = (
+    <section className="mt-8 rounded-lg border border-black/10 bg-white p-6">
+      <div className="flex items-center justify-between gap-3 border-b border-black/10 pb-3">
+        <h2 className="display text-3xl">{user ? "Order history" : "Guest orders"}</h2>
+        <Link href="/shop" className="text-sm font-semibold underline hover:text-graphite">
+          Browse drops
+        </Link>
+      </div>
       {mine.length ? (
-        <ul className="mt-2">
+        <ul className="divide-y divide-black/10">
           {mine.map((o) => (
-            <li
-              key={o.id}
-              className="flex flex-wrap justify-between gap-2 border-b border-black/10 py-3"
-            >
-              <Link className="font-semibold underline" href={`/order-confirmation?id=${o.id}`}>
-                {o.id}
-              </Link>
-              <span>{new Date(o.createdAt).toLocaleDateString("en-IN")}</span>
-              <span>{formatINR(o.subtotal)} · Demo</span>
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
+              <div>
+                <Link className="font-bold underline" href={`/order-confirmation?id=${o.id}`}>
+                  {o.id}
+                </Link>
+                <p className="mt-0.5 text-xs text-graphite">
+                  {new Date(o.createdAt).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="rounded-full bg-concrete px-3 py-1 text-xs font-semibold uppercase tracking-wider">
+                  Demo order
+                </span>
+                <span className="font-bold">{formatINR(o.subtotal)}</span>
+              </div>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-2">
-          No orders yet.{" "}
-          <Link className="underline" href="/shop">
-            Start shopping
+        <div className="py-8 text-center">
+          <p className="text-sm text-graphite">You haven&apos;t placed any orders yet.</p>
+          <Link href="/shop" className="btn btn-lime mt-4">
+            Shop all drops <Icon name="arrow" />
           </Link>
-        </p>
+        </div>
       )}
-      <p className="mt-2 text-xs text-graphite">Demo orders are saved in this browser only.</p>
     </section>
   );
 
@@ -48,24 +74,29 @@ export function AccountView() {
     return (
       <div className="wrap py-8">
         <AuthForm />
-        <div className="mx-auto max-w-md">{mine.length > 0 && list}</div>
+        <div className="mx-auto max-w-md">{mine.length > 0 && ordersSection}</div>
       </div>
     );
   }
 
+  const firstName = user.name.split(" ")[0] || "Member";
+  const canAccessAdmin = isAdminRole(user.role);
+
   return (
-    <div className="wrap max-w-3xl py-8">
-      <h1 className="display text-5xl">Hi, {user.name.split(" ")[0]}.</h1>
-      <div className="mt-4 rounded-lg bg-concrete p-4 text-sm">
-        <p>
-          <strong>{user.name}</strong>
-        </p>
-        <p>
-          {user.email}
-          {user.phone && ` · ${user.phone}`}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+    <div className="wrap max-w-4xl py-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-graphite">Member account</p>
+          <h1 className="display mt-1 text-5xl">Hi, {firstName}.</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canAccessAdmin && (
+            <Link href="/admin" className="btn btn-lime">
+              Admin Command Center <Icon name="arrow" />
+            </Link>
+          )}
           <button
+            type="button"
             className="btn btn-dark"
             onClick={async () => {
               await logout();
@@ -77,7 +108,46 @@ export function AccountView() {
           </button>
         </div>
       </div>
-      {list}
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <section className="rounded-lg border border-black/10 bg-concrete/60 p-5">
+          <p className="text-xs font-bold uppercase tracking-widest text-graphite">Profile details</p>
+          <p className="mt-2 text-lg font-bold">{user.name}</p>
+          <p className="mt-1 text-sm text-graphite">{user.email}</p>
+          {user.phone && <p className="mt-0.5 text-sm text-graphite">{user.phone}</p>}
+        </section>
+
+        <section className="grid grid-cols-2 gap-3">
+          <Link
+            href="/wishlist"
+            className="flex flex-col justify-between rounded-lg border border-black/10 bg-white p-4 transition hover:border-carbon"
+          >
+            <span className="text-xs font-bold uppercase tracking-widest text-graphite">Wishlist</span>
+            <span className="display mt-2 text-3xl">{wishCount} saved</span>
+          </Link>
+          <Link
+            href="/cart"
+            className="flex flex-col justify-between rounded-lg border border-black/10 bg-white p-4 transition hover:border-carbon"
+          >
+            <span className="text-xs font-bold uppercase tracking-widest text-graphite">Bag</span>
+            <span className="display mt-2 text-3xl">{cartCount} items</span>
+          </Link>
+          <Link
+            href="/shop"
+            className="flex items-center justify-between rounded-lg border border-black/10 bg-white px-4 py-3 text-sm font-bold transition hover:border-carbon"
+          >
+            Shop all <Icon name="arrow" size={16} />
+          </Link>
+          <Link
+            href="/support"
+            className="flex items-center justify-between rounded-lg border border-black/10 bg-white px-4 py-3 text-sm font-bold transition hover:border-carbon"
+          >
+            Support <Icon name="arrow" size={16} />
+          </Link>
+        </section>
+      </div>
+
+      {ordersSection}
     </div>
   );
 }

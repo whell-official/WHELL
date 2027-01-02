@@ -24,6 +24,7 @@
     "src/data/**/*.ts",
     "src/types/**/*.ts",
     "src/app/api/admin/media/**/*.ts",
+    "src/app/api/auth/[action]/route.ts",
     "src/app/api/media/public/**/*.ts",
     "src/app/auth/callback/route.ts",
     "tests/**/*.ts"

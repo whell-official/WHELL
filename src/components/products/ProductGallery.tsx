@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useRef, useState } from "react";
 import type { Product } from "@/types/product";
 import { Viewer3D } from "@/components/three/Viewer3D";
@@ -25,7 +26,7 @@ export function ProductGallery({ product }: { product: Product }) {
         {SLIDES.map((s, i) => (
           <button key={s} type="button" onClick={() => go(i)} aria-current={index === i}
             className="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border-2 border-transparent bg-[var(--gallery-bg)] p-1 text-[11px] font-bold uppercase text-[var(--gallery-text)] aria-[current=true]:border-lime max-sm:aspect-[2/1]">
-            {i === 0 ? <img src={asset(product.posterUrl)} alt="" className="h-3/5 object-contain" /> : <Icon name={i === 1 ? "layers" : "shoe"} size={30} />}
+            {i === 0 ? <Image src={asset(product.posterUrl)} alt="" width={88} height={88} sizes="88px" className="h-3/5 w-auto object-contain" /> : <Icon name={i === 1 ? "layers" : "shoe"} size={30} />}
             {i === 0 ? "3D" : s}
           </button>
         ))}

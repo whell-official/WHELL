@@ -120,7 +120,7 @@ export function ShopView({
           </div>
           {paged.length ? (
             <>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{paged.map((p) => <ProductCard key={p.id} product={p} />)}</div>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{paged.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2} />)}</div>
               {totalPages > 1 && (
                 <div className="mt-6 flex items-center justify-center gap-3">
                   <button type="button" className="btn border border-black/20 px-4 py-2 text-sm disabled:opacity-40" disabled={safePage <= 1} onClick={() => setPage((n) => Math.max(1, n - 1))}>Previous</button>
